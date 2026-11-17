@@ -11,6 +11,7 @@ import type { Dashboard as DashboardData, Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FLOAT_ACCENT, Money, NetworkBadge, ProviderBadge } from "@/components/kiosk/ui";
 import { useQuickLog } from "@/components/kiosk/quick";
+import WeeklyChart from "@/components/kiosk/WeeklyChart";
 
 export function TxRow({ tx }: { tx: Transaction }) {
   const { t, lang } = useI18n();
@@ -128,6 +129,8 @@ export default function Dashboard() {
           {d && d.recent.length === 0 && <p className="py-6 text-sm text-muted-foreground">{t("noTx")}</p>}
         </div>
       </Card>
+
+      <WeeklyChart />
     </div>
   );
 }

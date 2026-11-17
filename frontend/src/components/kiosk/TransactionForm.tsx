@@ -41,7 +41,8 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
   initialType?: TxType; onDone?: (tx: Transaction) => void; testPrefix?: string;
 }) {
   const { t } = useI18n();
-  const { data: rules } = useRates();
+  const { data: rates } = useRates();
+  const rules = rates?.rules;
   const [network, setNetwork] = useState<Network>("MTN");
   const [type, setType] = useState<TxType>(initialType === "Bill_Pay" ? "Deposit" : initialType);
   const [amount, setAmount] = useState("");
@@ -52,7 +53,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
   const [note, setNote] = useState("");
 
   const amt = toInt(amount);
-  const q = useMemo(() => quoteLocal(rules, type, "None", amt), [rules, type, amt]);
+  const q = useMemo(() => quoteLocal(rules, type, network, "None", amt), [rules, type, network, amt]);
   const feeVal = fee === null ? q.fee : toInt(fee);
   const comVal = com === null ? q.commission : toInt(com);
 
@@ -77,7 +78,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
     <form onSubmit={submit} className="space-y-4" data-testid={`${testPrefix}`}>
       <div className="space-y-1.5">
         <Label>{t("network")}</Label>
-        <NetworkPicker value={network} onChange={setNetwork} testPrefix={testPrefix} />
+        <NetworkPicker value={network} onChange={(n) => { setNetwork(n); setFee(null); setCom(null); }} testPrefix={testPrefix} />
       </div>
       <div className="space-y-1.5">
         <Label>{t("type")}</Label>

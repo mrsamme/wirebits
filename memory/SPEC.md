@@ -18,8 +18,17 @@ Email + password (pbkdf2), JWT in httpOnly cookie `kf_session` (secure, lax, 7 d
 - Free plan: 50 tx per calendar month (403 FREE_LIMIT_REACHED), CSV export 403 PRO_REQUIRED. Pro: 1500 FCFA/30 days via SIMULATED MoMo checkout POST /api/subscription/checkout (no real money). /subscription/cancel reverts to free.
 - EOD: opening = last closing's counted cash (editable); cash_in = sum of positive cash deltas today; cash_out = withdrawals; expected = opening+in−out; discrepancy = counted−expected (negative=shortage red, positive=surplus green). One closing per day (409). Optionally sets Physical_Cash to counted.
 
+## Per-vendor rates (Settings)
+- `rate_settings` {profile_id, rules[]}. GET/PUT/DELETE /api/rates (auth). 15 rules: Deposit/Withdrawal/Airtime/Data × MTN/Orange/Other + Bill_Pay × ENEO/Camwater/Canal+ (network "Any"). Missing keys fall back to defaults; pct 0–20, flat 0–100000 (422 otherwise). DELETE resets to defaults. Transactions quote with the vendor's rules.
+
+## EOD cash counter
+- Step 4 has note (10000/5000/2000/1000/500) and coin (500/100/50/25/10) counters; total auto-fills the counted field (typing the total manually clears the counter). Sent as `cash_breakdown` {note_10000: n, coin_500: n…}, stored on the closing, shown in the summary.
+
+## Weekly chart
+- GET /api/dashboard/weekly → 7 local days of commission per network + totals + top_network; stacked bar chart on dashboard.
+
 ## Pages
-/login /signup /, /ledger, /bills, /float, /closing, /subscription
+/login /signup /, /ledger, /bills, /float, /closing, /subscription, /settings
 
 ## Seed (python backend/seed.py, idempotent)
 demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transactions over the past ~4 days, floats cash 412 500 / MTN 685 000 / Orange 298 000 (total 1 395 500), yesterday's closing (shortage −500).

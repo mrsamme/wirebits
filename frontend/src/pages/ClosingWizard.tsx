@@ -18,6 +18,29 @@ import { Money, PageHeader } from "@/components/kiosk/ui";
 
 const STEPS: TKey[] = ["stepOpening", "stepFlows", "stepExpected", "stepCount", "stepConfirm"];
 
+const DENOMS: { key: string; value: number; kind: "note" | "coin" }[] = [
+  ...[10000, 5000, 2000, 1000, 500].map((v) => ({ key: `note_${v}`, value: v, kind: "note" as const })),
+  ...[500, 100, 50, 25, 10].map((v) => ({ key: `coin_${v}`, value: v, kind: "coin" as const })),
+];
+
+function Breakdown({ data }: { data: Record<string, number> }) {
+  const { t } = useI18n();
+  const rows = DENOMS.filter((d) => data[d.key]);
+  if (!rows.length) return null;
+  return (
+    <div className="mt-4 border-t border-border pt-4" data-testid="eod-breakdown">
+      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("breakdown")}</div>
+      <div className="flex flex-wrap gap-2">
+        {rows.map((d) => (
+          <span key={d.key} className="rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-xs">
+            {d.value.toLocaleString("fr-FR")} {d.kind === "coin" ? `(${t("coins").toLowerCase()}) ` : ""}× {data[d.key]} = {fcfa(d.value * data[d.key])}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Discrepancy({ value, testId }: { value: number; testId: string }) {
   const { t } = useI18n();
   const status = value === 0 ? "balanced" : value > 0 ? "surplus" : "shortage";
@@ -60,6 +83,17 @@ export default function ClosingWizard() {
   const [notes, setNotes] = useState("");
   const [sync, setSync] = useState(true);
   const [result, setResult] = useState<EodClosing | null>(null);
+  const [counts, setCounts] = useState<Record<string, string>>({});
+
+  const updateCount = (key: string, v: string) => {
+    const next = { ...counts, [key]: v.replace(/\D/g, "") };
+    setCounts(next);
+    const sum = DENOMS.reduce((s, d) => s + toInt(next[d.key] ?? "") * d.value, 0);
+    setCounted(Object.values(next).some((x) => x !== "") ? String(sum) : "");
+  };
+  const breakdown = Object.fromEntries(
+    Object.entries(counts).map(([k, v]) => [k, toInt(v)]).filter(([, v]) => (v as number) > 0),
+  ) as Record<string, number>;
 
   const p = preview.isError ? undefined : preview.data;
   const openingVal = opening === null ? p?.opening_cash ?? 0 : toInt(opening);
@@ -94,6 +128,7 @@ export default function ClosingWizard() {
             </dl>
             <Discrepancy value={todayClosing.discrepancy_shortage} testId="eod-final-discrepancy" />
           </div>
+          <Breakdown data={todayClosing.cash_breakdown ?? {}} />
         </Card>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
@@ -153,14 +188,46 @@ export default function ClosingWizard() {
                 </div>
               )}
               {step === 3 && (
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>{t("countedCash")}</Label>
-                    <Input data-testid="eod-count-cash-input" inputMode="numeric" autoFocus className="h-14 font-mono text-2xl font-bold" placeholder="0"
-                      value={counted ? toInt(counted).toLocaleString("fr-FR") : ""} onChange={(e) => setCounted(e.target.value)} />
-                    <p className="text-xs text-muted-foreground">{t("expected")}: <span className="font-mono">{fcfa(expected)}</span></p>
+                <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
+                  <div className="rounded-xl border border-border bg-muted/30 p-4" data-testid="eod-cash-counter">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold">{t("counterTitle")}</div>
+                        <div className="text-xs text-muted-foreground">{t("counterHint")}</div>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => { setCounts({}); setCounted(""); }} data-testid="eod-counter-clear-btn">{t("clearCounter")}</Button>
+                    </div>
+                    {(["note", "coin"] as const).map((kind) => (
+                      <div key={kind} className="mt-4">
+                        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{kind === "note" ? t("banknotes") : t("coins")}</div>
+                        <div className="grid grid-cols-1 gap-2 2xl:grid-cols-2">
+                          {DENOMS.filter((d) => d.kind === kind).map((d) => {
+                            const c = toInt(counts[d.key] ?? "");
+                            return (
+                              <div key={d.key} className="flex items-center gap-2 rounded-lg border border-border bg-background/50 px-2 py-1.5">
+                                <span className={cn("w-16 shrink-0 rounded px-1.5 py-1 text-center font-mono text-xs font-bold", kind === "note" ? "bg-cash/15 text-cash" : "bg-momo/15 text-momo")}>
+                                  {d.value.toLocaleString("fr-FR")}
+                                </span>
+                                <span className="text-xs text-muted-foreground">×</span>
+                                <Input data-testid={`eod-count-${d.key.replace("_", "-")}`} inputMode="numeric" className="h-8 w-20 shrink-0 px-2 text-center font-mono" placeholder="0"
+                                  value={counts[d.key] ?? ""} onChange={(e) => updateCount(d.key, e.target.value)} />
+                                <span className="ml-auto whitespace-nowrap font-mono text-xs">{c ? fcfa(c * d.value) : "—"}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  {counted !== "" && <Discrepancy value={diff} testId="eod-live-discrepancy" />}
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>{t("countedCash")}</Label>
+                      <Input data-testid="eod-count-cash-input" inputMode="numeric" className="h-14 font-mono text-2xl font-bold" placeholder="0"
+                        value={counted ? toInt(counted).toLocaleString("fr-FR") : ""} onChange={(e) => { setCounts({}); setCounted(e.target.value); }} />
+                      <p className="text-xs text-muted-foreground">{t("expected")}: <span className="font-mono">{fcfa(expected)}</span></p>
+                    </div>
+                    {counted !== "" && <Discrepancy value={diff} testId="eod-live-discrepancy" />}
+                  </div>
                 </div>
               )}
               {step === 4 && (
@@ -190,7 +257,7 @@ export default function ClosingWizard() {
                 <Button onClick={() => setStep(step + 1)} disabled={step === 3 && counted === ""} data-testid="eod-next-btn">{t("next")}</Button>
               ) : (
                 <Button disabled={close.isPending || !p} data-testid="eod-close-btn"
-                  onClick={() => close.mutate({ opening_cash: openingVal, actual_counted_cash: toInt(counted), notes, sync_drawer: sync })}>
+                  onClick={() => close.mutate({ opening_cash: openingVal, actual_counted_cash: toInt(counted), notes, sync_drawer: sync, cash_breakdown: breakdown })}>
                   {t("closeNow")}
                 </Button>
               )}

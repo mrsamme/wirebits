@@ -10,19 +10,15 @@ from fastapi.responses import StreamingResponse
 
 from lib.auth import current_profile
 from lib.db import db
-from lib.rates import FLOAT_FOR_NETWORK, RULES, cash_delta, float_delta, local_day_bounds, local_month_start, quote
+from lib.rates import FLOAT_FOR_NETWORK, cash_delta, float_delta, local_day_bounds, local_month_start, quote
 from models.schemas import (
-    FREE_MONTHLY_LIMIT, Profile, RateRule, Transaction, TransactionCreate, TransactionList, TxTotals, now_utc,
+    FREE_MONTHLY_LIMIT, Profile, Transaction, TransactionCreate, TransactionList, TxTotals, now_utc,
 )
+from routers.settings import get_rules
 
 router = APIRouter(tags=["transactions"])
 
 FLOAT_LABEL = {"Physical_Cash": "cash drawer", "MTN_MoMo_Float": "MTN MoMo float", "Orange_Money_Float": "Orange Money float"}
-
-
-@router.get("/rates", response_model=list[RateRule])
-async def rates():
-    return RULES
 
 
 async def month_count(profile_id: str) -> int:
@@ -42,7 +38,8 @@ async def create_transaction(body: TransactionCreate, profile: Profile = Depends
     if profile.subscription_status == "free" and await month_count(profile.id) >= FREE_MONTHLY_LIMIT:
         raise HTTPException(status_code=403, detail="FREE_LIMIT_REACHED")
 
-    fee_q, com_q = quote(body.transaction_type, provider, body.amount)
+    rules, _ = await get_rules(profile.id)
+    fee_q, com_q = quote(rules, body.transaction_type, body.network, provider, body.amount)
     fee = body.fee_charged if body.fee_charged is not None else fee_q
     com = body.commission_earned if body.commission_earned is not None else com_q
 

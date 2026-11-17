@@ -1,5 +1,5 @@
 import { ApiError } from "./api";
-import type { RateRule, TxType, Provider } from "./types";
+import type { Network, RateRule, TxType, Provider } from "./types";
 
 export function fcfa(n: number): string {
   const s = Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, "\u00a0");
@@ -22,8 +22,8 @@ export function fmtDate(isoDay: string, lang: string): string {
   }).format(new Date(`${isoDay}T12:00:00`));
 }
 
-export function quoteLocal(rules: RateRule[] | undefined, type: TxType, provider: Provider, amount: number) {
-  const r = rules?.find((x) => x.transaction_type === type && (type !== "Bill_Pay" || x.provider === provider));
+export function quoteLocal(rules: RateRule[] | undefined, type: TxType, network: Network, provider: Provider, amount: number) {
+  const r = rules?.find((x) => x.transaction_type === type && (type === "Bill_Pay" ? x.provider === provider : x.network === network));
   if (!r || !amount) return { fee: 0, commission: 0 };
   return {
     fee: Math.round((amount * r.fee_pct) / 100 + r.fee_flat),

@@ -28,6 +28,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "eod_closings": [IndexModel([("profile_id", ASCENDING), ("closing_date", DESCENDING)], name="profile_date",
                                 unique=True)],
     "payments": [IndexModel([("profile_id", ASCENDING), ("created_at", DESCENDING)], name="profile_created")],
+    "rate_settings": [IndexModel([("profile_id", ASCENDING)], name="profile_id", unique=True)],
 }
 
 

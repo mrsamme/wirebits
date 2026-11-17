@@ -104,11 +104,34 @@ class TransactionList(BaseModel):
 
 class RateRule(BaseModel):
     transaction_type: TxType
+    network: Literal["MTN", "Orange", "Other", "Any"]
     provider: Provider
-    fee_pct: float
-    fee_flat: int
-    commission_pct: float
-    commission_flat: int
+    fee_pct: float = Field(ge=0, le=20)
+    fee_flat: int = Field(ge=0, le=100_000)
+    commission_pct: float = Field(ge=0, le=20)
+    commission_flat: int = Field(ge=0, le=100_000)
+
+
+class RateSettings(BaseModel):
+    rules: list[RateRule]
+    customized: bool
+
+
+class RatesUpdate(BaseModel):
+    rules: list[RateRule] = Field(min_length=1, max_length=50)
+
+
+class WeeklyPoint(BaseModel):
+    date: str
+    MTN: int
+    Orange: int
+    Other: int
+
+
+class WeeklyEarnings(BaseModel):
+    days: list[WeeklyPoint]
+    totals: dict[str, int]
+    top_network: Optional[str]
 
 
 # ---------- floats ----------
@@ -156,11 +179,18 @@ class EodPreview(BaseModel):
     already_closed: bool
 
 
+DENOMINATIONS = {
+    "note_10000": 10000, "note_5000": 5000, "note_2000": 2000, "note_1000": 1000, "note_500": 500,
+    "coin_500": 500, "coin_100": 100, "coin_50": 50, "coin_25": 25, "coin_10": 10,
+}
+
+
 class EodCreate(BaseModel):
     opening_cash: int = Field(ge=0, le=500_000_000)
     actual_counted_cash: int = Field(ge=0, le=500_000_000)
     notes: str = Field(default="", max_length=300)
     sync_drawer: bool = True
+    cash_breakdown: dict[str, int] = Field(default_factory=dict)
 
 
 class EodClosing(BaseModel):
@@ -175,6 +205,7 @@ class EodClosing(BaseModel):
     discrepancy_shortage: int
     status: Literal["balanced", "surplus", "shortage"]
     notes: str = ""
+    cash_breakdown: dict[str, int] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=now_utc)
 
 

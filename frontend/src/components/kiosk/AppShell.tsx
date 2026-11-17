@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDownToLine, ArrowUpFromLine, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, Wallet, Zap, ScrollText,
+  ArrowDownToLine, ArrowUpFromLine, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Wallet, Zap, ScrollText,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -23,6 +23,7 @@ const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/float", key: "navFloat", icon: Wallet, id: "float" },
   { to: "/closing", key: "navClosing", icon: CalendarCheck, id: "closing" },
   { to: "/subscription", key: "navPlan", icon: CreditCard, id: "subscription" },
+  { to: "/settings", key: "navSettings", icon: SlidersHorizontal, id: "settings" },
 ];
 
 function Logo() {

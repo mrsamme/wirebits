@@ -5,7 +5,7 @@ from lib.auth import current_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import cash_delta, local_day_bounds
-from models.schemas import EodClosing, EodCreate, EodPreview, Profile, now_utc
+from models.schemas import DENOMINATIONS, EodClosing, EodCreate, EodPreview, Profile, now_utc
 from routers.floats import get_floats
 
 router = APIRouter(tags=["eod"])
@@ -51,12 +51,15 @@ async def close_day(body: EodCreate, profile: Profile = Depends(current_profile)
     day = today_iso()
     cash_in, cash_out, _, _ = await day_flows(profile.id, day)
     expected = body.opening_cash + cash_in - cash_out
+    breakdown = {k: v for k, v in body.cash_breakdown.items() if k in DENOMINATIONS and v > 0}
+    if any(v > 100_000 for v in breakdown.values()):
+        raise HTTPException(status_code=422, detail="Unrealistic banknote count")
     diff = body.actual_counted_cash - expected
     closing = EodClosing(
         profile_id=profile.id, closing_date=day, opening_cash=body.opening_cash, cash_deposits_in=cash_in,
         cash_withdrawals_out=cash_out, expected_closing_cash=expected, actual_counted_cash=body.actual_counted_cash,
         discrepancy_shortage=diff, status="balanced" if diff == 0 else ("surplus" if diff > 0 else "shortage"),
-        notes=body.notes.strip(),
+        notes=body.notes.strip(), cash_breakdown=breakdown,
     )
     try:
         await db.eod_closings.insert_one(closing.model_dump())

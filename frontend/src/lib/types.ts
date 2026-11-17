@@ -76,11 +76,34 @@ export interface TransactionList {
 
 export interface RateRule {
   transaction_type: TxType;
+  network: Network | "Any";
   provider: Provider;
   fee_pct: number;
   fee_flat: number;
   commission_pct: number;
   commission_flat: number;
+}
+
+export interface RateSettings {
+  rules: RateRule[];
+  customized: boolean;
+}
+
+export interface RatesUpdate {
+  rules: RateRule[];
+}
+
+export interface WeeklyPoint {
+  date: string;
+  MTN: number;
+  Orange: number;
+  Other: number;
+}
+
+export interface WeeklyEarnings {
+  days: WeeklyPoint[];
+  totals: Record<string, number>;
+  top_network: string | null;
 }
 
 export interface FloatBalance {
@@ -131,6 +154,7 @@ export interface EodCreate {
   actual_counted_cash: number;
   notes: string;
   sync_drawer: boolean;
+  cash_breakdown: Record<string, number>;
 }
 
 export interface EodClosing {
@@ -145,6 +169,7 @@ export interface EodClosing {
   discrepancy_shortage: number;
   status: "balanced" | "surplus" | "shortage";
   notes: string;
+  cash_breakdown: Record<string, number>;
   created_at: string;
 }
 

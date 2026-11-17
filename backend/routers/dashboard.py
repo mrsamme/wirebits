@@ -1,14 +1,15 @@
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 
 from lib.auth import current_profile
 from lib.dates import today_iso
 from lib.db import db
-from lib.rates import local_day_bounds
+from lib.rates import _tz, local_day_bounds
 from models.schemas import (
-    FREE_MONTHLY_LIMIT, CheckoutIn, CheckoutOut, Dashboard, Payment, Profile, Transaction, now_utc,
+    FREE_MONTHLY_LIMIT, CheckoutIn, CheckoutOut, Dashboard, Payment, Profile, Transaction, WeeklyEarnings,
+    WeeklyPoint, now_utc,
 )
 from routers.floats import get_floats
 from routers.transactions import month_count
@@ -35,6 +36,28 @@ async def dashboard(profile: Profile = Depends(current_profile)):
         month_limit=FREE_MONTHLY_LIMIT if profile.subscription_status == "free" else None,
         subscription_status=profile.subscription_status,
     )
+
+
+@router.get("/dashboard/weekly", response_model=WeeklyEarnings)
+async def weekly(profile: Profile = Depends(current_profile)):
+    """Commission per network for the last 7 local days (oldest first)."""
+    today = datetime.strptime(today_iso(), "%Y-%m-%d").date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    start, _ = local_day_bounds(days[0])
+    _, end = local_day_bounds(days[-1])
+    tz = _tz()
+    txs = await db.transactions.find(
+        {"profile_id": profile.id, "created_at": {"$gte": start, "$lt": end}},
+        {"_id": 0, "network": 1, "commission_earned": 1, "created_at": 1},
+    ).to_list(20000)
+    buckets = {d: {"MTN": 0, "Orange": 0, "Other": 0} for d in days}
+    for t in txs:
+        d = t["created_at"].astimezone(tz).date().isoformat()
+        if d in buckets:
+            buckets[d][t["network"]] += t["commission_earned"]
+    totals = {n: sum(b[n] for b in buckets.values()) for n in ("MTN", "Orange", "Other")}
+    top = max(totals, key=lambda n: totals[n]) if any(totals.values()) else None
+    return WeeklyEarnings(days=[WeeklyPoint(date=d, **buckets[d]) for d in days], totals=totals, top_network=top)
 
 
 @router.post("/subscription/checkout", response_model=CheckoutOut)

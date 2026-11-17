@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from lib.auth import hash_password
 from lib.db import db, ensure_indexes
-from lib.rates import _tz, quote
+from lib.rates import DEFAULT_RULES, _tz, quote
 from models.schemas import EodClosing, FloatBalance, Profile, Transaction, now_utc
 
 DEMO_EMAIL = "demo@kioskflow.cm"
@@ -18,7 +18,7 @@ async def main():
     old = await db.users.find_one({"email": DEMO_EMAIL})
     if old:
         pid = old["id"]
-        for c in ["transactions", "floats", "eod_closings", "float_movements", "payments", "profiles"]:
+        for c in ["transactions", "floats", "eod_closings", "float_movements", "payments", "rate_settings", "profiles"]:
             await db[c].delete_many({"profile_id": pid} if c != "profiles" else {"id": pid})
         await db.users.delete_one({"id": pid})
 
@@ -46,9 +46,9 @@ async def main():
     i = 0
     for net, typ, prov, amounts in specs:
         for amt in amounts:
-            fee, com = quote(typ, prov, amt)
+            fee, com = quote(DEFAULT_RULES, typ, net, prov, amt)
             prefix = "67" if net == "MTN" else "69"
-            hours = rnd.randint(0, 6) if i % 3 == 0 else rnd.randint(8, 96)
+            hours = rnd.randint(0, 6) if i % 3 == 0 else rnd.randint(8, 160)
             txs.append(Transaction(
                 profile_id=pid, network=net, transaction_type=typ, provider=prov, amount=amt, fee_charged=fee,
                 commission_earned=com, customer_phone=f"+237 {prefix}{rnd.randint(1000000, 9999999)}",

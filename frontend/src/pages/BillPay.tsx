@@ -24,7 +24,8 @@ const PROVIDERS: { id: BillProvider; name: string; desc: string; icon: typeof Tv
 
 export default function BillPay() {
   const { t, lang } = useI18n();
-  const { data: rules } = useRates();
+  const { data: rates } = useRates();
+  const rules = rates?.rules;
   const [provider, setProvider] = useState<BillProvider>("ENEO");
   const conf = PROVIDERS.find((p) => p.id === provider)!;
   const [plan, setPlan] = useState("Prepaid");
@@ -37,7 +38,7 @@ export default function BillPay() {
   const [receipt, setReceipt] = useState<Transaction | null>(null);
 
   const amt = toInt(amount);
-  const q = useMemo(() => quoteLocal(rules, "Bill_Pay", provider, amt), [rules, provider, amt]);
+  const q = useMemo(() => quoteLocal(rules, "Bill_Pay", network, provider, amt), [rules, network, provider, amt]);
 
   const recent = useQuery({
     queryKey: ["transactions", "bills"],

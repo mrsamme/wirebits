@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { ApiError, apiGet, apiPost } from "./api";
 import { errorDetail } from "./format";
 import { useI18n } from "./i18n";
-import type { Profile, RateRule, Transaction, TransactionCreate } from "./types";
+import type { Profile, RateSettings, Transaction, TransactionCreate } from "./types";
 
 export function useMe() {
   return useQuery({
@@ -15,7 +15,7 @@ export function useMe() {
 }
 
 export function useRates() {
-  return useQuery({ queryKey: ["rates"], queryFn: () => apiGet<RateRule[]>("/rates"), staleTime: Infinity });
+  return useQuery({ queryKey: ["rates"], queryFn: () => apiGet<RateSettings>("/rates"), staleTime: 60_000 });
 }
 
 export const DATA_KEYS = ["dashboard", "transactions", "floats", "eod", "movements"];

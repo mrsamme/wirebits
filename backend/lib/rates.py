@@ -1,7 +1,8 @@
-"""Default fee & commission table (XAF). Edit here to change the rates for every vendor.
+"""Fee & commission table (XAF). DEFAULT_RULES apply until a vendor saves their own in Settings.
 
-fee = amount * fee_pct / 100 + fee_flat         (what the customer pays the kiosk/operator)
+fee = amount * fee_pct / 100 + fee_flat                        (what the customer pays)
 commission = amount * commission_pct / 100 + commission_flat   (what the agent earns)
+Non-bill operations have one rule per network (MTN / Orange / Other); bill payments one per provider (network "Any").
 """
 
 import os
@@ -10,26 +11,48 @@ from zoneinfo import ZoneInfo
 
 from models.schemas import RateRule
 
-RULES: list[RateRule] = [
-    RateRule(transaction_type="Deposit", provider="None", fee_pct=0, fee_flat=0, commission_pct=0.5, commission_flat=0),
-    RateRule(transaction_type="Withdrawal", provider="None", fee_pct=2.0, fee_flat=0, commission_pct=1.0, commission_flat=0),
-    RateRule(transaction_type="Airtime", provider="None", fee_pct=0, fee_flat=0, commission_pct=3.0, commission_flat=0),
-    RateRule(transaction_type="Data", provider="None", fee_pct=0, fee_flat=0, commission_pct=3.0, commission_flat=0),
-    RateRule(transaction_type="Bill_Pay", provider="ENEO", fee_pct=0, fee_flat=100, commission_pct=0, commission_flat=100),
-    RateRule(transaction_type="Bill_Pay", provider="Camwater", fee_pct=0, fee_flat=100, commission_pct=0, commission_flat=100),
-    RateRule(transaction_type="Bill_Pay", provider="Canal+", fee_pct=0, fee_flat=0, commission_pct=2.0, commission_flat=0),
+_BASE = {
+    "Deposit": (0, 0, 0.5, 0),
+    "Withdrawal": (2.0, 0, 1.0, 0),
+    "Airtime": (0, 0, 3.0, 0),
+    "Data": (0, 0, 3.0, 0),
+}
+_BILLS = {"ENEO": (0, 100, 0, 100), "Camwater": (0, 100, 0, 100), "Canal+": (0, 0, 2.0, 0)}
+
+DEFAULT_RULES: list[RateRule] = [
+    RateRule(transaction_type=ty, network=net, provider="None", fee_pct=v[0], fee_flat=v[1],
+             commission_pct=v[2], commission_flat=v[3])
+    for ty, v in _BASE.items() for net in ("MTN", "Orange", "Other")
+] + [
+    RateRule(transaction_type="Bill_Pay", network="Any", provider=p, fee_pct=v[0], fee_flat=v[1],
+             commission_pct=v[2], commission_flat=v[3])
+    for p, v in _BILLS.items()
 ]
 
 
-def find_rule(tx_type: str, provider: str) -> RateRule | None:
-    for r in RULES:
-        if r.transaction_type == tx_type and (tx_type != "Bill_Pay" or r.provider == provider):
+def rule_key(r: RateRule) -> tuple[str, str, str]:
+    return (r.transaction_type, r.network, r.provider)
+
+
+def merge_rules(saved: list[dict] | None) -> list[RateRule]:
+    """Vendor overrides on top of defaults; unknown keys ignored, missing keys keep defaults."""
+    by_key = {rule_key(RateRule(**s)): RateRule(**s) for s in (saved or [])}
+    return [by_key.get(rule_key(d), d) for d in DEFAULT_RULES]
+
+
+def find_rule(rules: list[RateRule], tx_type: str, network: str, provider: str) -> RateRule | None:
+    for r in rules:
+        if r.transaction_type != tx_type:
+            continue
+        if tx_type == "Bill_Pay" and r.provider == provider:
+            return r
+        if tx_type != "Bill_Pay" and r.network == network:
             return r
     return None
 
 
-def quote(tx_type: str, provider: str, amount: int) -> tuple[int, int]:
-    r = find_rule(tx_type, provider)
+def quote(rules: list[RateRule], tx_type: str, network: str, provider: str, amount: int) -> tuple[int, int]:
+    r = find_rule(rules, tx_type, network, provider)
     if not r:
         return 0, 0
     fee = round(amount * r.fee_pct / 100 + r.fee_flat)
