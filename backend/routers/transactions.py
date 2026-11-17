@@ -1,0 +1,155 @@
+import csv
+import io
+import re
+import secrets
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+
+from lib.auth import current_profile
+from lib.db import db
+from lib.rates import FLOAT_FOR_NETWORK, RULES, cash_delta, float_delta, local_day_bounds, local_month_start, quote
+from models.schemas import (
+    FREE_MONTHLY_LIMIT, Profile, RateRule, Transaction, TransactionCreate, TransactionList, TxTotals, now_utc,
+)
+
+router = APIRouter(tags=["transactions"])
+
+FLOAT_LABEL = {"Physical_Cash": "cash drawer", "MTN_MoMo_Float": "MTN MoMo float", "Orange_Money_Float": "Orange Money float"}
+
+
+@router.get("/rates", response_model=list[RateRule])
+async def rates():
+    return RULES
+
+
+async def month_count(profile_id: str) -> int:
+    return await db.transactions.count_documents(
+        {"profile_id": profile_id, "created_at": {"$gte": local_month_start()}}
+    )
+
+
+@router.post("/transactions", response_model=Transaction)
+async def create_transaction(body: TransactionCreate, profile: Profile = Depends(current_profile)):
+    if body.transaction_type == "Bill_Pay" and body.provider == "None":
+        raise HTTPException(status_code=422, detail="Select a bill provider (ENEO, Camwater, Canal+)")
+    provider = body.provider if body.transaction_type == "Bill_Pay" else "None"
+    if body.transaction_type == "Bill_Pay" and not body.account_number.strip():
+        raise HTTPException(status_code=422, detail="Meter number / card ID is required for bill payments")
+
+    if profile.subscription_status == "free" and await month_count(profile.id) >= FREE_MONTHLY_LIMIT:
+        raise HTTPException(status_code=403, detail="FREE_LIMIT_REACHED")
+
+    fee_q, com_q = quote(body.transaction_type, provider, body.amount)
+    fee = body.fee_charged if body.fee_charged is not None else fee_q
+    com = body.commission_earned if body.commission_earned is not None else com_q
+
+    deltas: dict[str, int] = {"Physical_Cash": cash_delta(body.transaction_type, body.amount, fee)}
+    if body.network in FLOAT_FOR_NETWORK:
+        deltas[FLOAT_FOR_NETWORK[body.network]] = float_delta(body.transaction_type, body.amount)
+
+    floats = {f["float_type"]: f for f in await db.floats.find({"profile_id": profile.id}).to_list(10)}
+    for ftype, d in deltas.items():
+        bal = floats.get(ftype, {}).get("current_balance", 0)
+        if bal + d < 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient {FLOAT_LABEL[ftype]}: balance {bal} FCFA, needs {-d} FCFA",
+            )
+
+    tx = Transaction(
+        profile_id=profile.id, network=body.network, transaction_type=body.transaction_type, provider=provider,
+        amount=body.amount, fee_charged=fee, commission_earned=com, customer_phone=body.customer_phone.strip(),
+        reference_code=body.reference_code.strip() or f"KF-{secrets.token_hex(4).upper()}",
+        account_number=body.account_number.strip(), bill_plan=body.bill_plan.strip(), note=body.note.strip(),
+    )
+    await db.transactions.insert_one(tx.model_dump())
+    ts = now_utc()
+    for ftype, d in deltas.items():
+        await db.floats.update_one(
+            {"profile_id": profile.id, "float_type": ftype},
+            {"$inc": {"current_balance": d}, "$set": {"last_updated": ts}},
+            upsert=True,
+        )
+    return tx
+
+
+def build_filter(profile_id: str, q, network, tx_type, provider, date_from, date_to) -> dict:
+    f: dict = {"profile_id": profile_id}
+    if network:
+        f["network"] = network
+    if tx_type:
+        f["transaction_type"] = tx_type
+    if provider:
+        f["provider"] = provider
+    rng: dict = {}
+    if date_from:
+        rng["$gte"] = local_day_bounds(date_from)[0]
+    if date_to:
+        rng["$lt"] = local_day_bounds(date_to)[1]
+    if rng:
+        f["created_at"] = rng
+    if q:
+        rx = {"$regex": re.escape(q.strip()), "$options": "i"}
+        f["$or"] = [{"customer_phone": rx}, {"reference_code": rx}, {"account_number": rx}, {"note": rx}]
+    return f
+
+
+DATE_RX = r"^\d{4}-\d{2}-\d{2}$"
+
+
+@router.get("/transactions", response_model=TransactionList)
+async def list_transactions(
+    q: Optional[str] = None,
+    network: Optional[str] = None,
+    transaction_type: Optional[str] = None,
+    provider: Optional[str] = None,
+    date_from: Optional[str] = Query(default=None, pattern=DATE_RX),
+    date_to: Optional[str] = Query(default=None, pattern=DATE_RX),
+    limit: int = Query(default=200, ge=1, le=1000),
+    profile: Profile = Depends(current_profile),
+):
+    f = build_filter(profile.id, q, network, transaction_type, provider, date_from, date_to)
+    docs = await db.transactions.find(f, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    agg = await db.transactions.aggregate([
+        {"$match": f},
+        {"$group": {"_id": None, "count": {"$sum": 1}, "amount": {"$sum": "$amount"},
+                    "fees": {"$sum": "$fee_charged"}, "commission": {"$sum": "$commission_earned"}}},
+    ]).to_list(1)
+    t = agg[0] if agg else {"count": 0, "amount": 0, "fees": 0, "commission": 0}
+    return TransactionList(
+        items=[Transaction(**d) for d in docs],
+        totals=TxTotals(count=t["count"], amount=t["amount"], fees=t["fees"], commission=t["commission"]),
+    )
+
+
+@router.get("/transactions/export")
+async def export_csv(
+    q: Optional[str] = None,
+    network: Optional[str] = None,
+    transaction_type: Optional[str] = None,
+    provider: Optional[str] = None,
+    date_from: Optional[str] = Query(default=None, pattern=DATE_RX),
+    date_to: Optional[str] = Query(default=None, pattern=DATE_RX),
+    profile: Profile = Depends(current_profile),
+):
+    if profile.subscription_status != "pro":
+        raise HTTPException(status_code=403, detail="PRO_REQUIRED")
+    f = build_filter(profile.id, q, network, transaction_type, provider, date_from, date_to)
+    docs = await db.transactions.find(f, {"_id": 0}).sort("created_at", -1).to_list(10000)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Date (UTC)", "Network", "Type", "Provider", "Customer phone", "Account/Meter", "Reference",
+                "Amount (XAF)", "Fee (XAF)", "Commission (XAF)", "Note"])
+    for d in docs:
+        created: datetime = d["created_at"]
+        w.writerow([created.strftime("%Y-%m-%d %H:%M"), d["network"], d["transaction_type"], d["provider"],
+                    d.get("customer_phone", ""), d.get("account_number", ""), d["reference_code"],
+                    d["amount"], d["fee_charged"], d["commission_earned"], d.get("note", "")])
+    filename = f"kioskflow-ledger-{now_utc().strftime('%Y%m%d')}.csv"
+    return StreamingResponse(
+        iter([buf.getvalue()]), media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

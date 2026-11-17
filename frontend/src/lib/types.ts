@@ -1,0 +1,181 @@
+// Hand-written mirrors of backend/models/schemas.py — keep in sync.
+export type Network = "MTN" | "Orange" | "Other";
+export type TxType = "Deposit" | "Withdrawal" | "Airtime" | "Data" | "Bill_Pay";
+export type Provider = "None" | "ENEO" | "Camwater" | "Canal+";
+export type FloatType = "Physical_Cash" | "MTN_MoMo_Float" | "Orange_Money_Float";
+export type Plan = "free" | "pro";
+
+export interface Profile {
+  id: string;
+  email: string;
+  business_name: string;
+  operator_name: string;
+  phone_number: string;
+  city_region: string;
+  subscription_status: Plan;
+  pro_until: string | null;
+  created_at: string;
+}
+
+export interface SignupIn {
+  email: string;
+  password: string;
+  business_name: string;
+  operator_name: string;
+  phone_number: string;
+  city_region: string;
+}
+
+export interface LoginIn {
+  email: string;
+  password: string;
+}
+
+export interface TransactionCreate {
+  network: Network;
+  transaction_type: TxType;
+  provider: Provider;
+  amount: number;
+  fee_charged: number | null;
+  commission_earned: number | null;
+  customer_phone: string;
+  reference_code: string;
+  account_number: string;
+  bill_plan: string;
+  note: string;
+}
+
+export interface Transaction {
+  id: string;
+  profile_id: string;
+  network: Network;
+  transaction_type: TxType;
+  provider: Provider;
+  amount: number;
+  fee_charged: number;
+  commission_earned: number;
+  customer_phone: string;
+  reference_code: string;
+  account_number: string;
+  bill_plan: string;
+  note: string;
+  created_at: string;
+}
+
+export interface TxTotals {
+  count: number;
+  amount: number;
+  fees: number;
+  commission: number;
+}
+
+export interface TransactionList {
+  items: Transaction[];
+  totals: TxTotals;
+}
+
+export interface RateRule {
+  transaction_type: TxType;
+  provider: Provider;
+  fee_pct: number;
+  fee_flat: number;
+  commission_pct: number;
+  commission_flat: number;
+}
+
+export interface FloatBalance {
+  id: string;
+  profile_id: string;
+  float_type: FloatType;
+  current_balance: number;
+  last_updated: string;
+}
+
+export interface FloatAdjust {
+  current_balance: number;
+  note: string;
+}
+
+export interface RebalanceIn {
+  from_type: FloatType;
+  to_type: FloatType;
+  amount: number;
+  note: string;
+}
+
+export interface FloatMovement {
+  id: string;
+  profile_id: string;
+  kind: "adjust" | "rebalance";
+  from_type: FloatType | null;
+  to_type: FloatType | null;
+  amount: number;
+  note: string;
+  created_at: string;
+}
+
+export interface EodPreview {
+  closing_date: string;
+  opening_cash: number;
+  opening_source: "last_closing" | "none";
+  cash_deposits_in: number;
+  cash_withdrawals_out: number;
+  tx_count: number;
+  commission_total: number;
+  current_drawer_cash: number;
+  already_closed: boolean;
+}
+
+export interface EodCreate {
+  opening_cash: number;
+  actual_counted_cash: number;
+  notes: string;
+  sync_drawer: boolean;
+}
+
+export interface EodClosing {
+  id: string;
+  profile_id: string;
+  closing_date: string;
+  opening_cash: number;
+  cash_deposits_in: number;
+  cash_withdrawals_out: number;
+  expected_closing_cash: number;
+  actual_counted_cash: number;
+  discrepancy_shortage: number;
+  status: "balanced" | "surplus" | "shortage";
+  notes: string;
+  created_at: string;
+}
+
+export interface Dashboard {
+  floats: FloatBalance[];
+  total_working_capital: number;
+  today_commission: number;
+  today_tx_count: number;
+  today_volume: number;
+  recent: Transaction[];
+  month_tx_count: number;
+  month_limit: number | null;
+  subscription_status: Plan;
+}
+
+export interface CheckoutIn {
+  network: "MTN" | "Orange";
+  phone: string;
+}
+
+export interface Payment {
+  id: string;
+  profile_id: string;
+  amount: number;
+  network: "MTN" | "Orange";
+  phone: string;
+  reference: string;
+  created_at: string;
+}
+
+export interface CheckoutOut {
+  profile: Profile;
+  payment: Payment;
+}

@@ -1,0 +1,196 @@
+{
+  "theme_strategy": {
+    "default_mode": "dark",
+    "supported_modes": ["dark", "light"],
+    "archetype": "ARCHETYPE 4: SWISS & HIGH-CONTRAST + ARCHETYPE 2: PERFORMANCE PRO FINTECH",
+    "rationale": "High-velocity kiosk agents in Douala/Yaounde require rapid sunlight/glare visibility during daytime counter shifts, fast tactile scanning, sharp distinction between MTN MoMo (Yellow accent/badges), Orange Money (Orange accent/badges), physical cash (Emerald), and utility billers (Camwater/ENEO/Canal+). Dark mode provides crisp contrast and command-center depth while light mode provides high-glare clarity."
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#090D14",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#0F172A",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#34D399",
+          "warning": "#FBBF24"
+        }
+      },
+      {
+        "name": "card_elevated",
+        "kind": "solid",
+        "bg": "#131D33",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#34D399",
+          "warning": "#FBBF24"
+        }
+      },
+      {
+        "name": "inverse",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#090D14",
+        "on_bg_muted": "#475569"
+      },
+      {
+        "name": "momo_yellow_badge",
+        "kind": "solid",
+        "bg": "#FFCC00",
+        "on_bg": "#000000",
+        "on_bg_muted": "#262626"
+      },
+      {
+        "name": "orange_money_badge",
+        "kind": "solid",
+        "bg": "#FF6600",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#FFECE0"
+      },
+      {
+        "name": "cash_green_badge",
+        "kind": "solid",
+        "bg": "#059669",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D1FAE5"
+      },
+      {
+        "name": "eneo_blue_badge",
+        "kind": "solid",
+        "bg": "#0284C7",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#E0F2FE"
+      },
+      {
+        "name": "camwater_cyan_badge",
+        "kind": "solid",
+        "bg": "#0D9488",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#CCFBF1"
+      },
+      {
+        "name": "canal_plus_dark_badge",
+        "kind": "solid",
+        "bg": "#1E293B",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "header_glass",
+        "kind": "glass",
+        "contrast_against": "#0B1120",
+        "guarantee": "backdrop-blur-xl bg-slate-950/80 border-b border-slate-800/80",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "reconciliation_surplus",
+        "kind": "solid",
+        "bg": "#064E3B",
+        "on_bg": "#6EE7B7",
+        "on_bg_muted": "#A7F3D0"
+      },
+      {
+        "name": "reconciliation_shortage",
+        "kind": "solid",
+        "bg": "#7F1D1D",
+        "on_bg": "#FCA5A5",
+        "on_bg_muted": "#FECACA"
+      }
+    ],
+    "accent": "#0284C7",
+    "on_accent": "#FFFFFF",
+    "brand_momo": "#FFCC00",
+    "brand_orange": "#FF6600",
+    "brand_cash": "#10B981"
+  },
+  "typography": {
+    "font_family_heading": "Outfit, sans-serif",
+    "font_family_body": "Plus Jakarta Sans, sans-serif",
+    "font_family_mono": "JetBrains Mono, monospace",
+    "scale_px": {
+      "display": 52,
+      "h1": 40,
+      "h2": 30,
+      "h3": 22,
+      "h4": 18,
+      "body": 16,
+      "caption": 14
+    },
+    "currency_styling": {
+      "format": "1 500 000 FCFA",
+      "font": "font-mono font-bold tracking-tight",
+      "rules": "Always group with spaces or commas, strictly append 'FCFA' or 'XAF', never use '$' or '€'."
+    }
+  },
+  "entry_surfaces": {
+    "/": "command center dashboard — working capital summary header with quick log triggers, ledger feed and live float balances",
+    "/login": "branded split auth — Cameroon mobile money kiosk operator value proposition left, fast credential login right",
+    "/signup": "branded split auth — kiosk operator onboarding panel left, vendor registration form right",
+    "/ledger": "full-width high density ledger & logger — filter toolbar top, transaction logger modal/drawer trigger, structured table with auto commission and CSV export",
+    "/bills": "bill pay hub — provider selector grid top, meter/decoder card validation center, payment confirmation flow",
+    "/float": "working capital & float manager — tri-account float breakdown (Cash, MTN MoMo, Orange Money) with master-agent rebalance logger",
+    "/closing": "step-by-step EOD closing wizard — opening float + transactions formula, counted cash input, live surplus/shortage balance verification",
+    "/subscription": "pricing & billing tier comparison — Free (50 tx/mo) vs Pro (1,500 FCFA/mo) with simulated MTN MoMo & Orange Money USSD checkout"
+  },
+  "visual_enhancers": {
+    "tactile_borders": "1px solid border-slate-800/80 with subtle hover highlights",
+    "currency_counters": "High-visibility numerical display with status pill tags and provider micro-badges",
+    "sound_or_haptic_feedback_vibes": "Smooth micro-animations using motion for drawer slides and confirmation checks",
+    "bilingual_support": "Global state toggle for English (EN) and French (FR) covering all kiosk terms (Dépôt, Retrait, Rechargement, Solde, Écart de caisse)"
+  },
+  "grids_and_layouts": {
+    "command_center": "grid-cols-1 md:grid-cols-12 gap-6: Total Working Capital Hero (col-span-12 lg:col-span-8), Quick Log Actions (col-span-12 lg:col-span-4), Provider Float Health (col-span-12 lg:col-span-4), Today's Commission & EOD Preview (col-span-12 lg:col-span-4), Live Feed (col-span-12 lg:col-span-4)",
+    "mobile_optimization": "Sticky bottom Quick-Action Bar for mobile devices enabling 1-tap Log Deposit, Log Cash-Out, and Pay Bill from anywhere."
+  },
+  "motion": {
+    "page_transitions": "opacity 0.2s ease, transform 0.2s ease",
+    "modal_open": "scale 0.98 to 1.0 with spring damping",
+    "accessibility_reduced_motion": "Wrap animations with prefers-reduced-motion checks or fallback to static opacity transitions."
+  },
+  "accessibility": {
+    "data_testids": "MANDATORY on all interactive elements: login-email-input, login-submit-btn, log-deposit-btn, log-cashout-btn, bill-pay-submit-btn, eod-count-cash-input, export-csv-btn, fr-en-toggle-btn",
+    "color_contrast": "All text tokens meet minimum 4.5:1 ratio against their respective surface backgrounds.",
+    "keyboard_nav": "Full arrow and tab support across tabular ledgers, filter pills, and dropdown selectors."
+  },
+  "component_structure": {
+    "pages": {
+      "Dashboard": "/app/frontend/src/pages/Dashboard.tsx",
+      "Ledger": "/app/frontend/src/pages/Ledger.tsx",
+      "BillPay": "/app/frontend/src/pages/BillPay.tsx",
+      "FloatManager": "/app/frontend/src/pages/FloatManager.tsx",
+      "ClosingWizard": "/app/frontend/src/pages/ClosingWizard.tsx",
+      "Subscription": "/app/frontend/src/pages/Subscription.tsx",
+      "Auth": "/app/frontend/src/pages/Auth.tsx"
+    },
+    "widgets": {
+      "QuickTransactionModal": "/app/frontend/src/components/kiosk/QuickTransactionModal.tsx",
+      "FloatRebalanceModal": "/app/frontend/src/components/kiosk/FloatRebalanceModal.tsx",
+      "LanguageToggle": "/app/frontend/src/components/kiosk/LanguageToggle.tsx",
+      "SimulatedMomoModal": "/app/frontend/src/components/kiosk/SimulatedMomoModal.tsx"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use standard Cameroon mobile money networks: MTN Mobile Money (Yellow #FFCC00), Orange Money (Orange #FF6600), and Utility Providers (ENEO Cameroon, Camwater, Canal+ Afrique, Camtel).",
+    "All monetary amounts MUST be strictly in FCFA (Central African CFA Franc / XAF). Provide intuitive comma/space formatting: e.g., 25 000 FCFA.",
+    "Implement full bilingual support (English and French) with an accessible language switcher in the top navigation bar.",
+    "Build the multi-step End-of-Day Closing Wizard with real-time discrepancy calculation (Expected = Opening Cash + Cash In - Cash Out; Discrepancy = Counted - Expected; Surplus is green, Shortage is red).",
+    "Implement the Free (50 tx/month limit, export disabled) vs Pro (1,500 FCFA/mo, unlimited tx + CSV export) plan system with a realistic simulated MoMo/OM prompt modal (showing USSD push notification simulation).",
+    "Provide CSV export of the transaction ledger with dates, provider, type, customer number, amount, commission, agent note, and status.",
+    "Include pre-seeded realistic Cameroon kiosk transactions and float balances in the MongoDB backend to ensure the app is immediately alive upon launch."
+  ]
+}
