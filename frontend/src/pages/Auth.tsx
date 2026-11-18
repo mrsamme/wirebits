@@ -47,7 +47,7 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
         <div className="pointer-events-none absolute -bottom-24 right-0 size-[22rem] rounded-full bg-orange-money/10 blur-3xl" />
         <div className="relative flex items-center gap-2.5">
           <span className="grid size-10 place-items-center rounded-lg bg-gradient-to-br from-momo to-orange-money text-black"><Zap className="size-5" strokeWidth={2.5} /></span>
-          <span className="font-heading text-xl font-bold">KioskFlow Africa</span>
+          <span className="font-heading text-xl font-bold">Wirebits</span>
         </div>
         <div className="relative mt-auto max-w-lg">
           <div className="mb-5 flex gap-2">
@@ -72,7 +72,7 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
 
       <section className="flex flex-col p-6 sm:p-10">
         <div className="flex items-center justify-between">
-          <span className="font-heading text-lg font-bold lg:invisible">KioskFlow Africa</span>
+          <span className="font-heading text-lg font-bold lg:invisible">Wirebits</span>
           <LanguageToggle />
         </div>
         <div className="mx-auto my-auto w-full max-w-md animate-rise py-10">

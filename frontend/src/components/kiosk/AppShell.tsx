@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDownToLine, ArrowUpFromLine, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Wallet, Zap, ScrollText,
+  ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Wallet, Zap, ScrollText,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -22,6 +22,7 @@ const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/bills", key: "navBills", icon: Receipt, id: "bills" },
   { to: "/float", key: "navFloat", icon: Wallet, id: "float" },
   { to: "/closing", key: "navClosing", icon: CalendarCheck, id: "closing" },
+  { to: "/reports", key: "navReport", icon: BarChart3, id: "reports" },
   { to: "/subscription", key: "navPlan", icon: CreditCard, id: "subscription" },
   { to: "/settings", key: "navSettings", icon: SlidersHorizontal, id: "settings" },
 ];
@@ -33,8 +34,8 @@ function Logo() {
         <Zap className="size-5" strokeWidth={2.5} />
       </span>
       <span className="leading-none">
-        <span className="block font-heading text-lg font-bold">KioskFlow</span>
-        <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Africa</span>
+        <span className="block font-heading text-lg font-bold">Wirebits</span>
+        <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Mobile Money</span>
       </span>
     </Link>
   );
@@ -87,9 +88,9 @@ export default function AppShell() {
 
   return (
     <QuickCtx.Provider value={openQuick}>
-      <div className="min-h-dvh bg-background">
+      <div className="min-h-dvh bg-background print:min-h-0 print:bg-white">
         {/* desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar p-5 lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar p-5 lg:flex print:hidden">
           <Logo />
           <div className="mt-8 flex-1"><NavItems /></div>
           <div className="space-y-3 border-t border-sidebar-border pt-4">
@@ -109,7 +110,7 @@ export default function AppShell() {
         </aside>
 
         {/* header */}
-        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-background/80 backdrop-blur-xl lg:pl-64">
+        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-background/80 backdrop-blur-xl lg:pl-64 print:hidden">
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
             <button type="button" className="lg:hidden" onClick={() => setMenuOpen(true)} data-testid="mobile-menu-btn" aria-label="Menu">
               <Menu className="size-5" />
@@ -139,12 +140,12 @@ export default function AppShell() {
           </SheetContent>
         </Sheet>
 
-        <main key={loc.pathname} className="animate-rise px-4 pb-28 pt-6 sm:px-6 lg:pl-[calc(16rem+2rem)] lg:pr-8 lg:pb-12">
+        <main key={loc.pathname} className="animate-rise px-4 pb-28 pt-6 sm:px-6 lg:pl-[calc(16rem+2rem)] lg:pr-8 lg:pb-12 print:animate-none print:p-0">
           <div className="mx-auto max-w-7xl"><Outlet /></div>
         </main>
 
         {/* mobile quick-action bar */}
-        <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 gap-2 border-t border-border bg-background/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 gap-2 border-t border-border bg-background/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden print:hidden">
           <button type="button" data-testid="mobile-quick-deposit-btn" onClick={() => openQuick("Deposit")} className="flex flex-col items-center gap-0.5 rounded-lg bg-cash/15 py-2 text-[11px] font-semibold text-cash">
             <ArrowDownToLine className="size-4" />{t("Deposit")}
           </button>

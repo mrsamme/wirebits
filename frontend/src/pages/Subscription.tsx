@@ -73,7 +73,7 @@ function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose:
               <Input data-testid="checkout-phone-input" inputMode="tel" className="h-11 font-mono" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+237 6XX XX XX XX" />
             </div>
             <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3 text-sm">
-              <span>KioskFlow Pro · 30 j</span><span className="font-mono font-bold">{fcfa(1500)}</span>
+              <span>Wirebits Pro · 30 j</span><span className="font-mono font-bold">{fcfa(1500)}</span>
             </div>
             <Button className="h-12 w-full" disabled={phone.replace(/\D/g, "").length < 8} onClick={() => setPhase("push")} data-testid="checkout-send-prompt-btn">
               {t("sendPrompt")}

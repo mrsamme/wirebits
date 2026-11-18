@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Pencil } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bell, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiGet, apiPost, apiPut } from "@/lib/api";
-import { invalidateData } from "@/lib/hooks";
+import { invalidateData, useMe } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { errorDetail, fcfa, fmtDateTime, toInt } from "@/lib/format";
-import type { FloatAdjust, FloatBalance, FloatMovement, FloatType, RebalanceIn } from "@/lib/types";
+import type { FloatAdjust, FloatAlertsIn, FloatBalance, FloatMovement, FloatType, Profile, RebalanceIn } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FLOAT_ACCENT, Money, PageHeader, SimpleSelect } from "@/components/kiosk/ui";
 
@@ -44,6 +44,20 @@ export default function FloatManager() {
   });
 
   const list = floats.isError ? [] : floats.data ?? [];
+  const me = useMe();
+  const [alerts, setAlerts] = useState<Record<string, string> | null>(null);
+  const alertDraft = (): Record<string, string> =>
+    alerts ?? Object.fromEntries(TYPES.map((ty) => [ty, String(me.data?.float_alerts?.[ty] ?? 0) === "0" ? "" : String(me.data?.float_alerts?.[ty])]));
+  const alertVal = (ty: FloatType) => alertDraft()[ty] ?? "";
+  const saveAlerts = useMutation({
+    mutationFn: (body: FloatAlertsIn) => apiPut<Profile>("/floats/alerts", body),
+    onSuccess: (p) => { qc.setQueryData(["me"], p); setAlerts(null); invalidateData(qc); toast.success(t("alertsSaved")); },
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  const isLow = (f: FloatBalance) => {
+    const lvl = me.data?.float_alerts?.[f.float_type] ?? 0;
+    return lvl > 0 && f.current_balance < lvl;
+  };
   const total = list.reduce((s, f) => s + f.current_balance, 0);
   const typeOpts = TYPES.map((ty) => ({ value: ty, label: t(ty) }));
 
@@ -58,7 +72,7 @@ export default function FloatManager() {
 
       <div className="grid gap-4 md:grid-cols-3">
         {list.map((f) => (
-          <Card key={f.float_type} className="relative overflow-hidden p-5" data-testid={`float-card-${f.float_type.toLowerCase()}`}>
+          <Card key={f.float_type} className={cn("relative overflow-hidden p-5", isLow(f) && "ring-2 ring-red-500/60")} data-testid={`float-card-${f.float_type.toLowerCase()}`}>
             <div className={cn("absolute inset-x-0 top-0 h-1", FLOAT_ACCENT[f.float_type].bar)} />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-medium"><span className={cn("size-2.5 rounded-full", FLOAT_ACCENT[f.float_type].dot)} />{t(f.float_type)}</div>
@@ -69,11 +83,36 @@ export default function FloatManager() {
             </div>
             <div className="mt-4 text-3xl"><Money value={f.current_balance} testId={`float-balance-${f.float_type.toLowerCase()}`} /></div>
             <div className="mt-2 text-xs text-muted-foreground">{t("lastUpdated")} {fmtDateTime(f.last_updated, lang)}</div>
+            {isLow(f) && (
+              <div className="mt-2 inline-flex items-center gap-1 rounded bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-400" data-testid={`float-low-badge-${f.float_type.toLowerCase()}`}>
+                <AlertTriangle className="size-3" /> {t("lowFloat")} &lt; {fcfa(me.data?.float_alerts?.[f.float_type] ?? 0)}
+              </div>
+            )}
           </Card>
         ))}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-5">
+        <Card className="p-6" data-testid="float-alerts-card">
+          <h2 className="text-lg font-semibold">{t("alertsTitle")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("alertsSub")}</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {TYPES.map((ty) => (
+              <div key={ty} className="space-y-1.5">
+                <Label className="flex items-center gap-2"><span className={cn("size-2 rounded-full", FLOAT_ACCENT[ty].dot)} />{t(ty)}</Label>
+                <Input data-testid={`float-alert-input-${ty.toLowerCase()}`} inputMode="numeric" className="font-mono" placeholder="0"
+                  value={alertVal(ty) ? toInt(alertVal(ty)).toLocaleString("fr-FR") : ""} onChange={(e) => setAlerts({ ...alertDraft(), [ty]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+          <Button className="mt-4" disabled={saveAlerts.isPending} data-testid="float-alerts-save-btn"
+            onClick={() => saveAlerts.mutate({
+              Physical_Cash: toInt(alertVal("Physical_Cash")), MTN_MoMo_Float: toInt(alertVal("MTN_MoMo_Float")), Orange_Money_Float: toInt(alertVal("Orange_Money_Float")),
+            })}>
+            <Bell className="size-4" /> {t("saveAlerts")}
+          </Button>
+        </Card>
         <Card className="p-6">
           <h2 className="text-lg font-semibold">{t("rebalance")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t("rebalanceSub")}</p>
@@ -112,6 +151,7 @@ export default function FloatManager() {
             </Button>
           </form>
         </Card>
+        </div>
 
         <Card className="h-fit p-5">
           <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("history")}</div>

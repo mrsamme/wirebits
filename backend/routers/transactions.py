@@ -145,7 +145,7 @@ async def export_csv(
         w.writerow([created.strftime("%Y-%m-%d %H:%M"), d["network"], d["transaction_type"], d["provider"],
                     d.get("customer_phone", ""), d.get("account_number", ""), d["reference_code"],
                     d["amount"], d["fee_charged"], d["commission_earned"], d.get("note", "")])
-    filename = f"kioskflow-ledger-{now_utc().strftime('%Y%m%d')}.csv"
+    filename = f"wirebits-ledger-{now_utc().strftime('%Y%m%d')}.csv"
     return StreamingResponse(
         iter([buf.getvalue()]), media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},

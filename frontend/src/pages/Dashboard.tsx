@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, CalendarCheck, Receipt, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, CalendarCheck, Receipt, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -44,6 +44,23 @@ export default function Dashboard() {
 
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
+      {d && d.low_floats.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 sm:flex-row sm:items-center md:col-span-12" data-testid="low-float-alert">
+          <AlertTriangle className="size-5 shrink-0 text-red-400" />
+          <div className="flex-1 text-sm">
+            <span className="font-semibold text-red-300">{t("lowFloat")}: </span>
+            {d.low_floats.map((ft) => {
+              const f = d.floats.find((x) => x.float_type === ft);
+              return (
+                <span key={ft} className="mr-3 inline-block" data-testid={`low-float-${ft.toLowerCase()}`}>
+                  {t(ft)} <span className="font-mono">({fcfa(f?.current_balance ?? 0)} &lt; {fcfa(d.float_alerts[ft] ?? 0)})</span>
+                </span>
+              );
+            })}
+          </div>
+          <Link to="/float" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "border-red-500/50 text-red-300")} data-testid="low-float-refill-link">{t("refillNow")}</Link>
+        </div>
+      )}
       {/* hero */}
       <Card className="relative overflow-hidden border-border bg-elevated p-6 md:col-span-12 lg:col-span-8" data-testid="working-capital-card">
         <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-momo/10 blur-3xl" />
@@ -58,7 +75,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(d?.floats ?? []).map((f) => (
-              <Link to="/float" key={f.float_type} className="rounded-lg border border-border bg-background/40 p-3 transition-colors duration-150 hover:border-foreground/30" data-testid={`dash-float-${f.float_type.toLowerCase()}`}>
+              <Link to="/float" key={f.float_type} className={cn("rounded-lg border bg-background/40 p-3 transition-colors duration-150 hover:border-foreground/30", d?.low_floats.includes(f.float_type) ? "border-red-500/60" : "border-border")} data-testid={`dash-float-${f.float_type.toLowerCase()}`}>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className={cn("size-2 rounded-full", FLOAT_ACCENT[f.float_type].dot)} />{t(f.float_type)}</div>
                 <div className="mt-1 text-lg"><Money value={f.current_balance} /></div>
               </Link>

@@ -14,7 +14,40 @@ export interface Profile {
   city_region: string;
   subscription_status: Plan;
   pro_until: string | null;
+  float_alerts: Record<string, number>;
   created_at: string;
+}
+
+export interface FloatAlertsIn {
+  Physical_Cash: number;
+  MTN_MoMo_Float: number;
+  Orange_Money_Float: number;
+}
+
+export interface DayStat {
+  date: string;
+  commission: number;
+  fees: number;
+  tx_count: number;
+  volume: number;
+  discrepancy: number | null;
+}
+
+export interface MonthlyReport {
+  month: string;
+  tx_count: number;
+  volume: number;
+  commission: number;
+  bill_fees: number;
+  shortage_total: number;
+  surplus_total: number;
+  net_profit: number;
+  closings: number;
+  shortage_days: number;
+  by_network: Record<string, number>;
+  by_type: Record<string, number>;
+  days: DayStat[];
+  best_days: DayStat[];
 }
 
 export interface SignupIn {
@@ -183,6 +216,8 @@ export interface Dashboard {
   month_tx_count: number;
   month_limit: number | null;
   subscription_status: Plan;
+  float_alerts: Record<string, number>;
+  low_floats: FloatType[];
 }
 
 export interface CheckoutIn {

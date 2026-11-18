@@ -1,4 +1,4 @@
-"""Pydantic models for KioskFlow Africa. Mirrored by hand in frontend/src/lib/types.ts."""
+"""Pydantic models for Wirebits. Mirrored by hand in frontend/src/lib/types.ts."""
 
 import uuid
 from datetime import datetime, timezone
@@ -48,7 +48,40 @@ class Profile(BaseModel):
     city_region: str
     subscription_status: Plan = "free"
     pro_until: Optional[datetime] = None
+    float_alerts: dict[str, int] = Field(default_factory=dict)
     created_at: datetime
+
+
+class FloatAlertsIn(BaseModel):
+    Physical_Cash: int = Field(default=0, ge=0, le=500_000_000)
+    MTN_MoMo_Float: int = Field(default=0, ge=0, le=500_000_000)
+    Orange_Money_Float: int = Field(default=0, ge=0, le=500_000_000)
+
+
+class DayStat(BaseModel):
+    date: str
+    commission: int
+    fees: int
+    tx_count: int
+    volume: int
+    discrepancy: Optional[int] = None
+
+
+class MonthlyReport(BaseModel):
+    month: str
+    tx_count: int
+    volume: int
+    commission: int
+    bill_fees: int
+    shortage_total: int
+    surplus_total: int
+    net_profit: int
+    closings: int
+    shortage_days: int
+    by_network: dict[str, int]
+    by_type: dict[str, int]
+    days: list[DayStat]
+    best_days: list[DayStat]
 
 
 class ProfileUpdate(BaseModel):
@@ -220,6 +253,8 @@ class Dashboard(BaseModel):
     month_tx_count: int
     month_limit: Optional[int]
     subscription_status: Plan
+    float_alerts: dict[str, int] = Field(default_factory=dict)
+    low_floats: list[FloatType] = Field(default_factory=list)
 
 
 # ---------- subscription ----------

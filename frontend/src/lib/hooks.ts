@@ -18,7 +18,7 @@ export function useRates() {
   return useQuery({ queryKey: ["rates"], queryFn: () => apiGet<RateSettings>("/rates"), staleTime: 60_000 });
 }
 
-export const DATA_KEYS = ["dashboard", "transactions", "floats", "eod", "movements"];
+export const DATA_KEYS = ["dashboard", "transactions", "floats", "eod", "movements", "reports"];
 
 export function invalidateData(qc: ReturnType<typeof useQueryClient>) {
   DATA_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));

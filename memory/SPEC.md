@@ -1,4 +1,4 @@
-# KioskFlow Africa — SPEC
+# Wirebits — SPEC (formerly KioskFlow Africa)
 
 Multi-tenant bookkeeping app for MTN MoMo / Orange Money / bill-pay kiosk agents in Cameroon. FR/EN UI (default FR, toggle in header, stored in localStorage `kf_lang`). All money in FCFA (integers, XAF). Timezone for "today": Africa/Douala (APP_TZ in backend/.env).
 
@@ -27,8 +27,17 @@ Email + password (pbkdf2), JWT in httpOnly cookie `kf_session` (secure, lax, 7 d
 ## Weekly chart
 - GET /api/dashboard/weekly → 7 local days of commission per network + totals + top_network; stacked bar chart on dashboard.
 
+## Low float alerts
+- profile.float_alerts {Physical_Cash, MTN_MoMo_Float, Orange_Money_Float} (0 = off). PUT /api/floats/alerts. /api/dashboard returns float_alerts + low_floats (balance < level) → red banner on dashboard, red ring/badge on Float page. Demo seed: Orange alert 300 000 (balance 298 000 → alert shown).
+
+## Closing sharing
+- On the closing summary and each history row: "Send on WhatsApp" (wa.me/?text= prefilled summary, vendor picks contact) and "Print receipt" (80mm receipt via window.print, print-only layout).
+
+## Monthly report (/reports)
+- GET /api/reports/monthly?month=YYYY-MM (default current local month; 422 on bad format). net_profit = commissions + bill service fees − shortages + surpluses; daily commission chart, top-3 best days, by network/by type, closings & shortage days. Month arrows (next disabled at current month).
+
 ## Pages
-/login /signup /, /ledger, /bills, /float, /closing, /subscription, /settings
+/login /signup /, /ledger, /bills, /float, /closing, /reports, /subscription, /settings
 
 ## Seed (python backend/seed.py, idempotent)
 demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transactions over the past ~4 days, floats cash 412 500 / MTN 685 000 / Orange 298 000 (total 1 395 500), yesterday's closing (shortage −500).

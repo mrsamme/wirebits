@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from lib.auth import current_profile
 from lib.db import db
-from models.schemas import FloatAdjust, FloatBalance, FloatMovement, FloatType, Profile, RebalanceIn, now_utc
+from models.schemas import FloatAdjust, FloatAlertsIn, FloatBalance, FloatMovement, FloatType, Profile, RebalanceIn, now_utc
 
 router = APIRouter(tags=["floats"])
 
@@ -27,6 +27,13 @@ async def get_floats(profile_id: str) -> list[FloatBalance]:
 @router.get("/floats", response_model=list[FloatBalance])
 async def list_floats(profile: Profile = Depends(current_profile)):
     return await get_floats(profile.id)
+
+
+@router.put("/floats/alerts", response_model=Profile)
+async def set_alerts(body: FloatAlertsIn, profile: Profile = Depends(current_profile)):
+    alerts = body.model_dump()
+    await db.profiles.update_one({"id": profile.id}, {"$set": {"float_alerts": alerts}})
+    return profile.model_copy(update={"float_alerts": alerts})
 
 
 @router.put("/floats/{float_type}", response_model=FloatBalance)

@@ -20,6 +20,8 @@ router = APIRouter(tags=["dashboard"])
 @router.get("/dashboard", response_model=Dashboard)
 async def dashboard(profile: Profile = Depends(current_profile)):
     floats = await get_floats(profile.id)
+    alerts = {k: v for k, v in profile.float_alerts.items() if v > 0}
+    low = [f.float_type for f in floats if f.float_type in alerts and f.current_balance < alerts[f.float_type]]
     start, end = local_day_bounds(today_iso())
     agg = await db.transactions.aggregate([
         {"$match": {"profile_id": profile.id, "created_at": {"$gte": start, "$lt": end}}},
@@ -28,13 +30,15 @@ async def dashboard(profile: Profile = Depends(current_profile)):
     t = agg[0] if agg else {"c": 0, "v": 0, "com": 0}
     recent = await db.transactions.find({"profile_id": profile.id}, {"_id": 0}).sort("created_at", -1).to_list(8)
     return Dashboard(
-        floats=floats,
         total_working_capital=sum(f.current_balance for f in floats),
         today_commission=t["com"], today_tx_count=t["c"], today_volume=t["v"],
         recent=[Transaction(**d) for d in recent],
         month_tx_count=await month_count(profile.id),
         month_limit=FREE_MONTHLY_LIMIT if profile.subscription_status == "free" else None,
         subscription_status=profile.subscription_status,
+        float_alerts=alerts,
+        low_floats=low,
+        floats=floats,
     )
 
 

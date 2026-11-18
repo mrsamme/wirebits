@@ -27,6 +27,7 @@ async def main():
     await db.profiles.insert_one(Profile(
         id=pid, email=DEMO_EMAIL, business_name="Kiosque Akwa Express", operator_name="Mireille Ngono",
         phone_number="+237 677 12 34 56", city_region="Douala, Littoral", created_at=now_utc() - timedelta(days=40),
+        float_alerts={"Physical_Cash": 100000, "MTN_MoMo_Float": 150000, "Orange_Money_Float": 300000},
     ).model_dump())
 
     rnd = random.Random(42)

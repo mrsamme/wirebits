@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
+import { PrintReceipt, ShareButtons } from "@/components/kiosk/ClosingShare";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -84,6 +86,11 @@ export default function ClosingWizard() {
   const [sync, setSync] = useState(true);
   const [result, setResult] = useState<EodClosing | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
+  const [printing, setPrinting] = useState<EodClosing | null>(null);
+  const doPrint = (c: EodClosing) => {
+    flushSync(() => setPrinting(c));
+    window.print();
+  };
 
   const updateCount = (key: string, v: string) => {
     const next = { ...counts, [key]: v.replace(/\D/g, "") };
@@ -113,6 +120,8 @@ export default function ClosingWizard() {
 
   return (
     <>
+      <PrintReceipt closing={printing} />
+      <div className="print:hidden">
       <PageHeader title={t("eodTitle")} sub={`${t("eodSub")}${p ? ` · ${fmtDate(p.closing_date, lang)}` : ""}`} />
 
       {closedToday && todayClosing ? (
@@ -129,6 +138,7 @@ export default function ClosingWizard() {
             <Discrepancy value={todayClosing.discrepancy_shortage} testId="eod-final-discrepancy" />
           </div>
           <Breakdown data={todayClosing.cash_breakdown ?? {}} />
+          <div className="mt-5 border-t border-border pt-4"><ShareButtons closing={todayClosing} onPrint={doPrint} /></div>
         </Card>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
@@ -270,17 +280,19 @@ export default function ClosingWizard() {
         <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("closingHistory")}</div>
         <div className="mt-2 divide-y divide-border" data-testid="eod-history">
           {(history.isError ? [] : history.data ?? []).map((h) => (
-            <div key={h.id} className="grid grid-cols-2 items-center gap-2 py-3 text-sm sm:grid-cols-5" data-testid={`eod-history-row-${h.closing_date}`}>
+            <div key={h.id} className="grid grid-cols-2 items-center gap-2 py-3 text-sm sm:grid-cols-6" data-testid={`eod-history-row-${h.closing_date}`}>
               <span className="font-medium">{fmtDate(h.closing_date, lang)}</span>
               <span className="font-mono text-xs text-muted-foreground sm:text-sm">{t("expected")}: {fcfa(h.expected_closing_cash)}</span>
               <span className="font-mono text-xs text-muted-foreground sm:text-sm">{t("counted")}: {fcfa(h.actual_counted_cash)}</span>
               <span className={cn("font-mono font-semibold", h.discrepancy_shortage < 0 ? "text-red-400" : "text-emerald-400")}>{signedFcfa(h.discrepancy_shortage)}</span>
               <span className="sm:text-right"><StatusPill status={h.status} /></span>
+              <span className="flex sm:justify-end"><ShareButtons closing={h} onPrint={doPrint} compact /></span>
             </div>
           ))}
           {history.data && history.data.length === 0 && <p className="py-6 text-sm text-muted-foreground">{t("noClosings")}</p>}
         </div>
       </Card>
+      </div>
     </>
   );
 }
