@@ -156,17 +156,21 @@ async def comparison(month: Optional[str] = Query(default=None, pattern=MONTH_RX
     return KioskComparison(month=m, kiosks=rows)
 
 
-@router.get("/owner/staff-performance", response_model=StaffPerformance)
-async def staff_performance(month: Optional[str] = Query(default=None, pattern=MONTH_RX), profile: Profile = Depends(session_profile)):
-    """Per-attendant operations, commissions and closing shortages for one local month, across linked kiosks."""
-    m = month or today_iso()[:7]
-    first = datetime.strptime(m + "-01", "%Y-%m-%d").date()
-    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+def _range(first, nxt):
     tz = _tz()
-    start, end = datetime.combine(first, time.min, tzinfo=tz), datetime.combine(nxt, time.min, tzinfo=tz)
-    links = await db.owner_links.find({"owner_id": profile.id}, {"_id": 0}).to_list(100)
-    names = {k["id"]: k["business_name"] for k in await db.profiles.find(
+    return datetime.combine(first, time.min, tzinfo=tz), datetime.combine(nxt, time.min, tzinfo=tz)
+
+
+async def _linked_names(owner_id: str) -> dict[str, str]:
+    links = await db.owner_links.find({"owner_id": owner_id}, {"_id": 0}).to_list(100)
+    return {k["id"]: k["business_name"] for k in await db.profiles.find(
         {"id": {"$in": [lk["kiosk_id"] for lk in links]}}, {"_id": 0, "id": 1, "business_name": 1}).to_list(100)}
+
+
+async def staff_stats(owner_id: str, first, nxt) -> list[StaffPerf]:
+    """Per-attendant operations, commissions and closing shortages for local dates [first, nxt)."""
+    start, end = _range(first, nxt)
+    names = await _linked_names(owner_id)
     staff = await db.attendants.find({"kiosk_id": {"$in": list(names)}}, {"_id": 0, "pin_hash": 0}).to_list(500)
     ids = [a["id"] for a in staff]
     tx = {r["_id"]: r for r in await db.transactions.aggregate([
@@ -189,4 +193,34 @@ async def staff_performance(month: Optional[str] = Query(default=None, pattern=M
                               commission=t.get("com", 0), closings=c.get("n", 0), shortage_total=c.get("short", 0),
                               shortage_days=c.get("sd", 0)))
     rows.sort(key=lambda r: (r.commission, r.tx_count), reverse=True)
-    return StaffPerformance(month=m, staff=rows)
+    return rows
+
+
+async def kiosk_stats(owner_id: str, first, nxt) -> list[dict]:
+    """Per linked kiosk: commission, bill fees, shortages and net profit for local dates [first, nxt), best first."""
+    start, end = _range(first, nxt)
+    out = []
+    for kid, name in (await _linked_names(owner_id)).items():
+        t = await db.transactions.aggregate([
+            {"$match": {"profile_id": kid, "created_at": {"$gte": start, "$lt": end}}},
+            {"$group": {"_id": None, "c": {"$sum": 1}, "com": {"$sum": "$commission_earned"},
+                        "fees": {"$sum": {"$cond": [{"$eq": ["$transaction_type", "Bill_Pay"]}, "$fee_charged", 0]}}}},
+        ]).to_list(1)
+        t = t[0] if t else {}
+        diffs = [c["discrepancy_shortage"] for c in await db.eod_closings.find(
+            {"profile_id": kid, "closing_date": {"$gte": first.isoformat(), "$lt": nxt.isoformat()}},
+            {"_id": 0, "discrepancy_shortage": 1}).to_list(40)]
+        short = sum(-d for d in diffs if d < 0)
+        com, fees = t.get("com", 0), t.get("fees", 0)
+        out.append({"name": name, "tx_count": t.get("c", 0), "commission": com, "shortage": short,
+                    "net": com + fees - short + sum(d for d in diffs if d > 0)})
+    out.sort(key=lambda r: r["net"], reverse=True)
+    return out
+
+
+@router.get("/owner/staff-performance", response_model=StaffPerformance)
+async def staff_performance(month: Optional[str] = Query(default=None, pattern=MONTH_RX), profile: Profile = Depends(session_profile)):
+    m = month or today_iso()[:7]
+    first = datetime.strptime(m + "-01", "%Y-%m-%d").date()
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return StaffPerformance(month=m, staff=await staff_stats(profile.id, first, nxt))

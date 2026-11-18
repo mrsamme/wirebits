@@ -6,3 +6,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/daily-email"
     method: POST
     enabled: true
+  - name: owner-weekly-digest
+    description: "Mondays 8:00 Douala, emails owners last week's kiosk and attendant ranking"
+    cron: "0 8 * * 1"
+    timezone: "Africa/Douala"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/weekly-digest"
+    method: POST
+    enabled: true

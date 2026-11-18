@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 
 from lib.auth import current_profile
@@ -47,7 +47,7 @@ async def preview(profile: Profile = Depends(current_profile)):
 
 
 @router.post("/eod", response_model=EodClosing)
-async def close_day(body: EodCreate, request: Request, profile: Profile = Depends(current_profile)):
+async def close_day(body: EodCreate, request: Request, background: BackgroundTasks, profile: Profile = Depends(current_profile)):
     day = today_iso()
     cash_in, cash_out, _, _ = await day_flows(profile.id, day)
     expected = body.opening_cash + cash_in - cash_out
@@ -66,6 +66,9 @@ async def close_day(body: EodCreate, request: Request, profile: Profile = Depend
         await db.eod_closings.insert_one(closing.model_dump())
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Today has already been closed")
+    if diff < 0:
+        from routers.daily_email import send_shortage_alert  # local import avoids a router import cycle
+        background.add_task(send_shortage_alert, profile.id, closing.id)
     if body.sync_drawer:
         await get_floats(profile.id)
         await db.floats.update_one(

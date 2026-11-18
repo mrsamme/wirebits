@@ -68,3 +68,9 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - profile.daily_email {enabled, time "HH:MM" 15-min steps Douala, lang fr|en, last_sent_date, last_manual_at}. GET/PUT /api/owner/daily-email; POST /api/owner/daily-email/send-now (to the owner's own email, 1/min → 429).
 - Cron .emergent/crons.yml `owner-daily-email` every 15 min → POST /api/cron/daily-email (Bearer WEBHOOK_CRON_SECRET, 401 otherwise; idempotent by X-Webhook-Id in cron_runs; work in background). Sends to each enabled owner with linked kiosks once per local day after their chosen time (atomic claim on last_sent_date, reverted on failure).
 - Env: EMERGENT_EMAIL_KEY, EMAIL_FROM_NAME=Wirebits, WEBHOOK_CRON_SECRET.
+- Attendant table has month arrows (GET /api/owner/staff-performance?month=YYYY-MM; next disabled at current month).
+
+## Shortage alerts & weekly digest
+- POST /api/eod with discrepancy < 0 → background send_shortage_alert emails EVERY linked owner immediately (any amount; expected, counted, closed_by, notes). Always on.
+- Weekly digest: cron `owner-weekly-digest` "0 8 * * 1" Africa/Douala → POST /api/cron/weekly-digest (same Bearer/idempotency contract). Sent to owners with the evening email enabled, covering last Monday–Sunday: kiosk ranking (net profit, commissions, shortages) + attendant ranking. Once per week via daily_email.last_weekly claim.
+- Helpers in routers/owner.py: staff_stats(owner, first, nxt), kiosk_stats(owner, first, nxt).

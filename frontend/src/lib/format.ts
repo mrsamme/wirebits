@@ -50,3 +50,9 @@ export function toInt(v: string): number {
   const n = parseInt(v.replace(/[^\d]/g, ""), 10);
   return Number.isFinite(n) ? n : 0;
 }
+
+export function shiftMonth(m: string, delta: number): string {
+  const [y, mo] = m.split("-").map(Number);
+  const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}

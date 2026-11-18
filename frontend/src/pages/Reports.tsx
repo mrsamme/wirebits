@@ -6,16 +6,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { fcfa, fmtDate } from "@/lib/format";
+import { fcfa, fmtDate, shiftMonth } from "@/lib/format";
 import type { MonthlyReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Money, PageHeader } from "@/components/kiosk/ui";
 
-function shiftMonth(m: string, delta: number): string {
-  const [y, mo] = m.split("-").map(Number);
-  const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
 
 const NET_COLORS: Record<string, string> = { MTN: "bg-momo", Orange: "bg-orange-money", Other: "bg-slate-500" };
 const TYPE_KEYS: TKey[] = ["Deposit", "Withdrawal", "Airtime", "Data", "Bill_Pay"];

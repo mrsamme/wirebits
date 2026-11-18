@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, MessageCircle, Send, Trash2, Trophy, UserCheck, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, MessageCircle, Send, Trash2, Trophy, UserCheck, Users } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
-import { errorDetail, fcfa, fmtDate, signedFcfa } from "@/lib/format";
+import { errorDetail, fcfa, fmtDate, shiftMonth, signedFcfa } from "@/lib/format";
 import type { AttendantIn, DailyEmailIn, DailyEmailSettings, EmailSent, KioskComparison, KioskSummary, StaffList, StaffPerformance } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -141,13 +141,34 @@ export function StaffButton({ kiosk }: { kiosk: KioskSummary }) {
 }
 
 export function StaffPerformanceCard() {
-  const { t } = useI18n();
-  const { data, isError } = useQuery({ queryKey: ["owner", "staff-performance"], queryFn: () => apiGet<StaffPerformance>("/owner/staff-performance") });
+  const { t, lang } = useI18n();
+  const [month, setMonth] = useState<string | null>(null);
+  const { data, isError } = useQuery({
+    queryKey: ["owner", "staff-performance", month ?? "current"],
+    queryFn: () => apiGet<StaffPerformance>(`/owner/staff-performance${month ? `?month=${month}` : ""}`),
+  });
+  const latest = useQuery({ queryKey: ["owner", "staff-performance", "current"], queryFn: () => apiGet<StaffPerformance>("/owner/staff-performance") });
   const rows = isError ? [] : data?.staff ?? [];
+  const shown = data?.month ?? month;
+  const isLatest = !month || (latest.data !== undefined && month >= latest.data.month);
+  const [cy, cm] = (shown ?? "2000-01").split("-").map(Number);
+  const title = shown ? new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric" }).format(new Date(cy, cm - 1, 15)) : "—";
+  const go = (d: number) => {
+    if (!shown) return;
+    const next = shiftMonth(shown, d);
+    setMonth(latest.data && next >= latest.data.month ? null : next);
+  };
   return (
     <Card className="p-5" data-testid="staff-performance-card">
-      <div className="flex items-center gap-2 font-semibold"><UserCheck className="size-4 text-primary" />{t("staffPerf")}</div>
-      <p className="text-sm text-muted-foreground">{t("staffPerfSub")}{data ? ` · ${data.month}` : ""}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-center gap-2 font-semibold"><UserCheck className="size-4 text-primary" />{t("staffPerf")}</div>
+        <div className="flex items-center gap-1 rounded-lg border border-border px-1">
+          <Button variant="ghost" size="icon-sm" aria-label={t("prevMonth")} disabled={!shown} onClick={() => go(-1)} data-testid="staff-perf-prev-month-btn"><ChevronLeft className="size-4" /></Button>
+          <span className="min-w-32 text-center text-sm font-semibold capitalize" data-testid="staff-perf-month-label">{title}</span>
+          <Button variant="ghost" size="icon-sm" aria-label={t("nextMonth")} disabled={!shown || isLatest} onClick={() => go(1)} data-testid="staff-perf-next-month-btn"><ChevronRight className="size-4" /></Button>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">{t("staffPerfSub")}</p>
       {data && rows.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground" data-testid="staff-performance-empty">{t("noStaffPerf")}</p>
       ) : (
@@ -209,6 +230,7 @@ export function DailyEmailCard() {
     <Card className="p-5" data-testid="daily-email-card">
       <div className="flex items-center gap-2 font-semibold"><Mail className="size-4 text-primary" />{t("dailyEmail")}</div>
       <p className="text-sm text-muted-foreground">{t("dailyEmailSub")}</p>
+      <p className="mt-1 text-xs text-muted-foreground" data-testid="daily-email-extras">{t("dailyEmailExtras")}</p>
       <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm font-medium">
         <Checkbox checked={cur.enabled} onCheckedChange={(c) => setDraft({ ...cur, enabled: Boolean(c) })} data-testid="daily-email-enabled-checkbox" />
         {t("dailyEmailOn")}
