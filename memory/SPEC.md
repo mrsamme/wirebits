@@ -36,8 +36,19 @@ Email + password (pbkdf2), JWT in httpOnly cookie `kf_session` (secure, lax, 7 d
 ## Monthly report (/reports)
 - GET /api/reports/monthly?month=YYYY-MM (default current local month; 422 on bad format). net_profit = commissions + bill service fees − shortages + surpluses; daily commission chart, top-3 best days, by network/by type, closings & shortage days. Month arrows (next disabled at current month).
 
+## Multi-kiosk owners (/kiosks "My kiosks")
+- owner_links {owner_id, kiosk_id}. Link by invite code (kiosk: POST /api/owner/invite-code → profile.invite_code "WB-XXXXXX"; owner: POST /api/owner/link {code}; own code 400, unknown 404) or create a kiosk account (POST /api/owner/kiosks, SignupIn). GET /api/owner/kiosks → KioskSummary list; DELETE /api/owner/kiosks/{id} unlinks.
+- Acting: frontend stores wb_acting_id in localStorage; api.ts sends X-Kiosk-Id. lib/auth.current_profile verifies the link, then returns the kiosk; while acting only GET + POST /api/transactions allowed (others 403). session_profile (auth/me, profile, subscription, owner routes) always = logged-in account. Banner "You are viewing X · Back to my kiosk"; Plan/Settings/My kiosks hidden while acting.
+
+## Payments (lib/payments.py, routers/subscription.py)
+- Mode: PAYMENT_PROVIDER env (campay|notchpay|simulated) if its keys exist, else CamPay if CAMPAY_APP_USERNAME+PASSWORD, else Notch Pay if NOTCHPAY_PUBLIC_KEY, else simulated. Currently NO KEYS → simulated.
+- Real flow: POST /api/subscription/checkout → pending payment (USSD push); frontend polls GET /api/subscription/payments/{id} every 4s; Pro activated once (idempotent pending→successful). Webhooks /api/webhooks/campay (JWT signature, CAMPAY_WEBHOOK_KEY) and /api/webhooks/notchpay (HMAC x-notch-signature, NOTCHPAY_WEBHOOK_HASH); status always re-read from provider. CAMPAY_BASE_URL defaults to demo.
+
+## Look
+- Light, soft palette (no dark mode). Logo: signal-waves "W" (components/kiosk/WirebitsMark.tsx, public/favicon.svg); PWA manifest + apple-touch/192/512 icons.
+
 ## Pages
-/login /signup /, /ledger, /bills, /float, /closing, /reports, /subscription, /settings
+/login /signup /, /ledger, /bills, /float, /closing, /reports, /subscription, /settings, /kiosks
 
 ## Seed (python backend/seed.py, idempotent)
 demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transactions over the past ~4 days, floats cash 412 500 / MTN 685 000 / Orange 298 000 (total 1 395 500), yesterday's closing (shortage −500).

@@ -52,9 +52,9 @@ function Discrepancy({ value, testId }: { value: number; testId: string }) {
       data-status={status}
       className={cn(
         "rounded-xl border p-5 transition-colors duration-200",
-        status === "shortage" && "border-red-500/50 bg-[#7F1D1D]/60 text-[#FCA5A5]",
-        status === "surplus" && "border-emerald-500/50 bg-[#064E3B]/60 text-[#6EE7B7]",
-        status === "balanced" && "border-emerald-500/50 bg-emerald-500/10 text-emerald-300",
+        status === "shortage" && "border-destructive/40 bg-destructive/10 text-destructive",
+        status === "surplus" && "border-cash/40 bg-cash/10 text-cash",
+        status === "balanced" && "border-cash/40 bg-cash/10 text-cash",
       )}
     >
       <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
@@ -70,7 +70,7 @@ function StatusPill({ status }: { status: EodClosing["status"] }) {
   const { t } = useI18n();
   return (
     <span className={cn("rounded px-2 py-0.5 text-[11px] font-bold uppercase",
-      status === "shortage" ? "bg-red-500/15 text-red-400" : "bg-emerald-500/15 text-emerald-400")}>{t(status)}</span>
+      status === "shortage" ? "bg-destructive/10 text-destructive" : "bg-cash/10 text-cash")}>{t(status)}</span>
   );
 }
 
@@ -215,7 +215,7 @@ export default function ClosingWizard() {
                             const c = toInt(counts[d.key] ?? "");
                             return (
                               <div key={d.key} className="flex items-center gap-2 rounded-lg border border-border bg-background/50 px-2 py-1.5">
-                                <span className={cn("w-16 shrink-0 rounded px-1.5 py-1 text-center font-mono text-xs font-bold", kind === "note" ? "bg-cash/15 text-cash" : "bg-momo/15 text-momo")}>
+                                <span className={cn("w-16 shrink-0 rounded px-1.5 py-1 text-center font-mono text-xs font-bold", kind === "note" ? "bg-cash/15 text-cash" : "bg-momo/15 text-momo-ink")}>
                                   {d.value.toLocaleString("fr-FR")}
                                 </span>
                                 <span className="text-xs text-muted-foreground">×</span>
@@ -284,7 +284,7 @@ export default function ClosingWizard() {
               <span className="font-medium">{fmtDate(h.closing_date, lang)}</span>
               <span className="font-mono text-xs text-muted-foreground sm:text-sm">{t("expected")}: {fcfa(h.expected_closing_cash)}</span>
               <span className="font-mono text-xs text-muted-foreground sm:text-sm">{t("counted")}: {fcfa(h.actual_counted_cash)}</span>
-              <span className={cn("font-mono font-semibold", h.discrepancy_shortage < 0 ? "text-red-400" : "text-emerald-400")}>{signedFcfa(h.discrepancy_shortage)}</span>
+              <span className={cn("font-mono font-semibold", h.discrepancy_shortage < 0 ? "text-destructive" : "text-cash")}>{signedFcfa(h.discrepancy_shortage)}</span>
               <span className="sm:text-right"><StatusPill status={h.status} /></span>
               <span className="flex sm:justify-end"><ShareButtons closing={h} onPrint={doPrint} compact /></span>
             </div>

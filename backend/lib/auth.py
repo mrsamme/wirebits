@@ -1,4 +1,10 @@
-"""Password hashing, JWT session cookie, and the current-profile dependency (tenant boundary)."""
+"""Password hashing, JWT session cookie, and the profile dependencies (tenant boundary).
+
+session_profile  -> the logged-in account (owner identity, subscription, linking).
+current_profile  -> the kiosk whose data is being read/written. Equals the logged-in account unless the
+                    request carries X-Kiosk-Id for a kiosk linked to this owner; acting owners may only
+                    read (GET) and record transactions (POST /api/transactions).
+"""
 
 import hashlib
 import hmac
@@ -14,6 +20,8 @@ from models.schemas import Profile, now_utc
 
 COOKIE_NAME = "kf_session"
 SESSION_DAYS = 7
+ACT_HEADER = "x-kiosk-id"
+ACT_ALLOWED_WRITES = {("POST", "/api/transactions")}
 _ALGO = "HS256"
 
 
@@ -50,8 +58,18 @@ def clear_session(response: Response) -> None:
     response.delete_cookie(COOKIE_NAME, path="/", secure=True, samesite="lax", httponly=True)
 
 
-async def current_profile(request: Request) -> Profile:
-    """Every tenant-scoped route depends on this; all queries filter by the returned profile.id."""
+async def load_profile(pid: str) -> Profile | None:
+    doc = await db.profiles.find_one({"id": pid}, {"_id": 0})
+    if not doc:
+        return None
+    # Lazy downgrade when a Pro period has lapsed.
+    if doc.get("subscription_status") == "pro" and doc.get("pro_until") and doc["pro_until"] < now_utc():
+        await db.profiles.update_one({"id": doc["id"]}, {"$set": {"subscription_status": "free"}})
+        doc["subscription_status"] = "free"
+    return Profile(**doc)
+
+
+async def session_profile(request: Request) -> Profile:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -59,11 +77,22 @@ async def current_profile(request: Request) -> Profile:
         payload = jwt.decode(token, _secret(), algorithms=[_ALGO])
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Session expired")
-    doc = await db.profiles.find_one({"id": payload.get("sub")}, {"_id": 0})
-    if not doc:
+    p = await load_profile(payload.get("sub", ""))
+    if not p:
         raise HTTPException(status_code=401, detail="Account not found")
-    # Lazy downgrade when a Pro period has lapsed.
-    if doc.get("subscription_status") == "pro" and doc.get("pro_until") and doc["pro_until"] < now_utc():
-        await db.profiles.update_one({"id": doc["id"]}, {"$set": {"subscription_status": "free"}})
-        doc["subscription_status"] = "free"
-    return Profile(**doc)
+    return p
+
+
+async def current_profile(request: Request) -> Profile:
+    me = await session_profile(request)
+    kid = request.headers.get(ACT_HEADER)
+    if not kid or kid == me.id:
+        return me
+    if not await db.owner_links.find_one({"owner_id": me.id, "kiosk_id": kid}):
+        raise HTTPException(status_code=403, detail="This kiosk is not linked to your account")
+    if request.method != "GET" and (request.method, request.url.path) not in ACT_ALLOWED_WRITES:
+        raise HTTPException(status_code=403, detail="Owners can only view and record transactions for linked kiosks")
+    kiosk = await load_profile(kid)
+    if not kiosk:
+        raise HTTPException(status_code=404, detail="Kiosk not found")
+    return kiosk

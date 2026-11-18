@@ -74,6 +74,51 @@ async def main():
         notes="Billet de 500 manquant", created_at=now - timedelta(days=1),
     ).model_dump())
     print(f"Seeded {DEMO_EMAIL} with {len(txs)} transactions")
+    await seed_owner(pid)
+
+
+OWNER_EMAIL = "securbits@gmail.com"
+OWNER_PASSWORD = "Wirebits2026!"
+KIOSK2_EMAIL = "mvogmbi@wirebits.cm"
+
+
+async def seed_owner(demo_pid: str):
+    """Owner account linked to the demo kiosk + a second kiosk it created."""
+    for email in (OWNER_EMAIL, KIOSK2_EMAIL):
+        u = await db.users.find_one({"email": email})
+        if u:
+            for c in ["transactions", "floats", "eod_closings", "float_movements", "payments", "rate_settings"]:
+                await db[c].delete_many({"profile_id": u["id"]})
+            await db.owner_links.delete_many({"$or": [{"owner_id": u["id"]}, {"kiosk_id": u["id"]}]})
+            await db.profiles.delete_one({"id": u["id"]})
+            await db.users.delete_one({"id": u["id"]})
+    await db.owner_links.delete_many({"kiosk_id": demo_pid})
+    now = now_utc()
+    accounts = [
+        ("owner-0001", OWNER_EMAIL, OWNER_PASSWORD, "Securbits Holding", "Securbits", "+237 699 00 11 22", "Douala, Littoral"),
+        ("kiosk-0002", KIOSK2_EMAIL, "Kiosk2026!", "Kiosque Mvog-Mbi", "Paul Essomba", "+237 655 44 33 22", "Yaoundé, Centre"),
+    ]
+    for kid, email, pw, biz, op, phone, city in accounts:
+        await db.users.insert_one({"id": kid, "email": email, "password_hash": hash_password(pw)})
+        await db.profiles.insert_one(Profile(id=kid, email=email, business_name=biz, operator_name=op,
+                                             phone_number=phone, city_region=city, created_at=now).model_dump())
+    k2 = {"Physical_Cash": 186000, "MTN_MoMo_Float": 92000, "Orange_Money_Float": 240000}
+    await db.floats.insert_many([FloatBalance(profile_id="kiosk-0002", float_type=t, current_balance=b).model_dump()
+                                 for t, b in k2.items()])
+    await db.floats.insert_many([FloatBalance(profile_id="owner-0001", float_type=t).model_dump() for t in k2])
+    await db.profiles.update_one({"id": "kiosk-0002"}, {"$set": {"float_alerts": {"MTN_MoMo_Float": 100000}}})
+    for i, (net, typ, amt) in enumerate([("MTN", "Deposit", 15000), ("Orange", "Withdrawal", 20000), ("MTN", "Airtime", 2000)]):
+        fee, com = quote(DEFAULT_RULES, typ, net, "None", amt)
+        await db.transactions.insert_one(Transaction(
+            profile_id="kiosk-0002", network=net, transaction_type=typ, provider="None", amount=amt, fee_charged=fee,
+            commission_earned=com, customer_phone=f"+237 6{i}0000000", reference_code=f"SEED-K2-{i}",
+            created_at=now - timedelta(hours=i + 1)).model_dump())
+    await db.owner_links.insert_many([
+        {"owner_id": "owner-0001", "kiosk_id": demo_pid, "created_at": now},
+        {"owner_id": "owner-0001", "kiosk_id": "kiosk-0002", "created_at": now},
+    ])
+    await db.profiles.update_one({"id": demo_pid}, {"$set": {"invite_code": "WB-DEMO01"}})
+    print(f"Seeded owner {OWNER_EMAIL} linked to 2 kiosks")
 
 
 if __name__ == "__main__":

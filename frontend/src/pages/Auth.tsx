@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { CheckCircle2, Zap } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { beginSession } from "@/lib/session";
 import type { LoginIn, Profile, SignupIn } from "@/lib/types";
 import { LanguageToggle } from "@/components/kiosk/ui";
+import WirebitsMark from "@/components/kiosk/WirebitsMark";
 
 const EMPTY: SignupIn = { email: "", password: "", business_name: "", operator_name: "", phone_number: "", city_region: "" };
 
@@ -46,7 +47,7 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
         <div className="pointer-events-none absolute -left-24 top-1/3 size-[28rem] rounded-full bg-momo/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-0 size-[22rem] rounded-full bg-orange-money/10 blur-3xl" />
         <div className="relative flex items-center gap-2.5">
-          <span className="grid size-10 place-items-center rounded-lg bg-gradient-to-br from-momo to-orange-money text-black"><Zap className="size-5" strokeWidth={2.5} /></span>
+          <WirebitsMark className="size-10" />
           <span className="font-heading text-xl font-bold">Wirebits</span>
         </div>
         <div className="relative mt-auto max-w-lg">
@@ -72,7 +73,7 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
 
       <section className="flex flex-col p-6 sm:p-10">
         <div className="flex items-center justify-between">
-          <span className="font-heading text-lg font-bold lg:invisible">Wirebits</span>
+          <span className="flex items-center gap-2 font-heading text-lg font-bold lg:invisible"><WirebitsMark className="size-8" />Wirebits</span>
           <LanguageToggle />
         </div>
         <div className="mx-auto my-auto w-full max-w-md animate-rise py-10">

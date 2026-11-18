@@ -67,7 +67,7 @@ export function ProviderBadge({ provider }: { provider: Provider }) {
 
 export const FLOAT_ACCENT: Record<FloatType, { bar: string; text: string; dot: string }> = {
   Physical_Cash: { bar: "bg-cash", text: "text-cash", dot: "bg-cash" },
-  MTN_MoMo_Float: { bar: "bg-momo", text: "text-momo", dot: "bg-momo" },
+  MTN_MoMo_Float: { bar: "bg-momo", text: "text-momo-ink", dot: "bg-momo" },
   Orange_Money_Float: { bar: "bg-orange-money", text: "text-orange-money", dot: "bg-orange-money" },
 };
 

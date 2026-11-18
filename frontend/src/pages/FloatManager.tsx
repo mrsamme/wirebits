@@ -84,7 +84,7 @@ export default function FloatManager() {
             <div className="mt-4 text-3xl"><Money value={f.current_balance} testId={`float-balance-${f.float_type.toLowerCase()}`} /></div>
             <div className="mt-2 text-xs text-muted-foreground">{t("lastUpdated")} {fmtDateTime(f.last_updated, lang)}</div>
             {isLow(f) && (
-              <div className="mt-2 inline-flex items-center gap-1 rounded bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-400" data-testid={`float-low-badge-${f.float_type.toLowerCase()}`}>
+              <div className="mt-2 inline-flex items-center gap-1 rounded bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive" data-testid={`float-low-badge-${f.float_type.toLowerCase()}`}>
                 <AlertTriangle className="size-3" /> {t("lowFloat")} &lt; {fcfa(me.data?.float_alerts?.[f.float_type] ?? 0)}
               </div>
             )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCircle2, Loader2, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
@@ -12,11 +12,11 @@ import { apiGet, apiPost } from "@/lib/api";
 import { invalidateData, useMe } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { errorDetail, fcfa, fmtDateTime } from "@/lib/format";
-import type { CheckoutIn, CheckoutOut, Payment, Profile } from "@/lib/types";
+import type { CheckoutIn, CheckoutOut, Payment, PaymentConfig, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/kiosk/ui";
 
-type Phase = "form" | "push" | "processing" | "success";
+type Phase = "form" | "push" | "processing" | "pending" | "success" | "failed";
 
 function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose: () => void; defaultPhone: string }) {
   const { t } = useI18n();
@@ -26,10 +26,37 @@ function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose:
   const [phone, setPhone] = useState(defaultPhone);
   const [pin, setPin] = useState("");
   const [paid, setPaid] = useState<Payment | null>(null);
+  const cfg = useQuery({ queryKey: ["payconfig"], queryFn: () => apiGet<PaymentConfig>("/subscription/config"), staleTime: 60_000 });
+  const mode = cfg.data?.mode ?? "simulated";
+  const poll = useQuery({
+    queryKey: ["payment", paid?.id],
+    queryFn: () => apiGet<CheckoutOut>(`/subscription/payments/${paid?.id}`),
+    enabled: phase === "pending" && !!paid,
+    refetchInterval: 4000,
+  });
+  useEffect(() => {
+    const r = poll.data;
+    if (!r || phase !== "pending") return;
+    if (r.payment.status === "successful") {
+      qc.setQueryData(["me"], r.profile);
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      invalidateData(qc);
+      setPaid(r.payment);
+      setPhase("success");
+    } else if (r.payment.status === "failed") {
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      setPhase("failed");
+    }
+  }, [poll.data, phase, qc]);
 
   const pay = useMutation({
     mutationFn: (body: CheckoutIn) => apiPost<CheckoutOut>("/subscription/checkout", body),
     onSuccess: (r) => {
+      if (r.payment.status === "pending") {
+        setPaid(r.payment);
+        setPhase("pending");
+        return;
+      }
       qc.setQueryData(["me"], r.profile);
       qc.invalidateQueries({ queryKey: ["payments"] });
       invalidateData(qc);
@@ -50,8 +77,8 @@ function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose:
     <Dialog open={open} onOpenChange={(o) => !o && phase !== "processing" && reset()}>
       <DialogContent className="sm:max-w-md" data-testid="momo-checkout-modal">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">{t("checkoutTitle")} <Badge variant="outline" className="font-mono text-[10px]">{t("simulated")}</Badge></DialogTitle>
-          <DialogDescription>{t("checkoutSub")}</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">{t("checkoutTitle")} <Badge variant="outline" className="font-mono text-[10px]" data-testid="checkout-mode-badge">{mode === "simulated" ? t("simulated") : cfg.data?.test_mode ? t("testModeBadge") : t("realMode")}</Badge></DialogTitle>
+          <DialogDescription>{mode === "simulated" ? t("checkoutSub") : `${mode === "campay" ? "CamPay" : "Notch Pay"} · MTN MoMo / Orange Money`}</DialogDescription>
         </DialogHeader>
 
         {phase === "form" && (
@@ -75,7 +102,7 @@ function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose:
             <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3 text-sm">
               <span>Wirebits Pro · 30 j</span><span className="font-mono font-bold">{fcfa(1500)}</span>
             </div>
-            <Button className="h-12 w-full" disabled={phone.replace(/\D/g, "").length < 8} onClick={() => setPhase("push")} data-testid="checkout-send-prompt-btn">
+            <Button className="h-12 w-full" disabled={phone.replace(/\D/g, "").length < 8} onClick={() => { if (mode === "simulated") setPhase("push"); else { setPhase("processing"); pay.mutate({ network, phone }); } }} data-testid="checkout-send-prompt-btn">
               {t("sendPrompt")}
             </Button>
           </div>
@@ -99,8 +126,27 @@ function MomoCheckout({ open, onClose, defaultPhone }: { open: boolean; onClose:
 
         {phase === "processing" && (
           <div className="flex flex-col items-center gap-4 py-10" data-testid="checkout-processing">
-            <div className="grid size-16 animate-pulse-ring place-items-center rounded-full bg-momo/20"><Loader2 className="size-8 animate-spin text-momo" /></div>
+            <div className="grid size-16 animate-pulse-ring place-items-center rounded-full bg-momo/20"><Loader2 className="size-8 animate-spin text-momo-ink" /></div>
             <p className="text-sm text-muted-foreground">{t("processing")}</p>
+          </div>
+        )}
+
+        {phase === "pending" && paid && (
+          <div className="animate-rise flex flex-col items-center gap-3 py-6 text-center" data-testid="checkout-pending">
+            <div className="grid size-16 animate-pulse-ring place-items-center rounded-full bg-momo/20"><Smartphone className="size-8 text-momo-ink" /></div>
+            <p className="text-lg font-semibold">{t("payPending")}</p>
+            <p className="text-sm text-muted-foreground">{t("payPendingHint")}</p>
+            {paid.ussd_code && <p className="rounded-lg border border-dashed border-border px-4 py-2 font-mono text-lg font-bold" data-testid="checkout-ussd-code">{paid.ussd_code}</p>}
+            <p className="font-mono text-xs text-muted-foreground">{paid.reference} · {fcfa(paid.amount)}</p>
+            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+
+        {phase === "failed" && (
+          <div className="animate-rise flex flex-col items-center gap-3 py-6 text-center" data-testid="checkout-failed">
+            <X className="size-12 text-destructive" />
+            <p className="text-lg font-semibold">{t("payFailed")}</p>
+            <Button className="w-full" onClick={() => { setPaid(null); setPhase("form"); }} data-testid="checkout-retry-btn">{t("tryAgain")}</Button>
           </div>
         )}
 
@@ -165,7 +211,7 @@ export default function Subscription() {
         <Card className={cn("relative overflow-hidden p-6", isPro && "ring-2 ring-momo")} data-testid="plan-pro-card">
           <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-momo/15 blur-3xl" />
           <div className="relative">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-momo">{t("pro")}</div>
+            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-momo-ink">{t("pro")}</div>
             <div className="mt-2 font-mono text-4xl font-bold">1 500 <span className="text-base text-muted-foreground">FCFA {t("perMonth")}</span></div>
             <ul className="mt-6 space-y-2.5">
               <Feature k="proF1" /><Feature k="proF2" /><Feature k="proF3" /><Feature k="proF4" />
@@ -185,7 +231,7 @@ export default function Subscription() {
         <div className="mt-2 divide-y divide-border" data-testid="payment-history">
           {(payments.isError ? [] : payments.data ?? []).map((p) => (
             <div key={p.id} className="flex items-center justify-between py-3 text-sm" data-testid={`payment-row-${p.id}`}>
-              <span className="font-mono text-xs">{p.reference} · {p.network} · {p.phone}</span>
+              <span className="font-mono text-xs">{p.reference} · {p.network} · {p.phone} {p.status !== "successful" && <span className={p.status === "failed" ? "text-destructive" : "text-momo-ink"}>· {p.status}</span>}</span>
               <span className="text-right"><span className="font-mono font-semibold">{fcfa(p.amount)}</span><span className="ml-3 text-xs text-muted-foreground">{fmtDateTime(p.created_at, lang)}</span></span>
             </div>
           ))}

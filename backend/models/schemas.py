@@ -49,6 +49,7 @@ class Profile(BaseModel):
     subscription_status: Plan = "free"
     pro_until: Optional[datetime] = None
     float_alerts: dict[str, int] = Field(default_factory=dict)
+    invite_code: Optional[str] = None
     created_at: datetime
 
 
@@ -270,7 +271,41 @@ class Payment(BaseModel):
     network: Literal["MTN", "Orange"]
     phone: str
     reference: str
+    status: Literal["pending", "successful", "failed"] = "successful"
+    provider: Literal["simulated", "campay", "notchpay"] = "simulated"
+    provider_ref: str = ""
+    ussd_code: str = ""
     created_at: datetime = Field(default_factory=now_utc)
+
+
+class PaymentConfig(BaseModel):
+    mode: Literal["simulated", "campay", "notchpay"]
+    test_mode: bool
+
+
+class InviteCode(BaseModel):
+    code: str
+
+
+class LinkIn(BaseModel):
+    code: str = Field(min_length=4, max_length=20)
+
+
+class KioskSummary(BaseModel):
+    kiosk_id: str
+    business_name: str
+    operator_name: str
+    city_region: str
+    phone_number: str
+    email: str
+    subscription_status: Plan
+    floats: list[FloatBalance]
+    total_working_capital: int
+    today_commission: int
+    today_tx_count: int
+    low_floats: list[FloatType]
+    last_closing: Optional[EodClosing]
+    closed_today: bool
 
 
 class CheckoutOut(BaseModel):

@@ -53,15 +53,15 @@ export default function Reports() {
           <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-cash/10 blur-3xl" />
           <div className="relative">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("netProfit")}</div>
-            <div className={cn("mt-2 text-4xl", (r?.net_profit ?? 0) < 0 ? "text-red-400" : "text-cash")}>
+            <div className={cn("mt-2 text-4xl", (r?.net_profit ?? 0) < 0 ? "text-destructive" : "text-cash")}>
               <Money value={r?.net_profit ?? 0} testId="report-net-profit" />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("netFormula")}</p>
             <dl className="mt-5 space-y-2 font-mono text-sm">
               <div className="flex justify-between"><dt className="text-muted-foreground">{t("commissions")}</dt><dd className="text-cash" data-testid="report-commission">+{fcfa(r?.commission ?? 0)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">{t("billFees")}</dt><dd className="text-cash">+{fcfa(r?.bill_fees ?? 0)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("shortages")}</dt><dd className="text-red-400" data-testid="report-shortages">−{fcfa(r?.shortage_total ?? 0)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("surpluses")}</dt><dd className="text-emerald-400">+{fcfa(r?.surplus_total ?? 0)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("shortages")}</dt><dd className="text-destructive" data-testid="report-shortages">−{fcfa(r?.shortage_total ?? 0)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("surpluses")}</dt><dd className="text-cash">+{fcfa(r?.surplus_total ?? 0)}</dd></div>
             </dl>
           </div>
         </Card>
@@ -71,7 +71,7 @@ export default function Reports() {
             { k: "count" as TKey, v: <span className="font-mono text-2xl font-bold" data-testid="report-tx-count">{r?.tx_count ?? 0}</span> },
             { k: "volume" as TKey, v: <Money value={r?.volume ?? 0} className="text-xl" /> },
             { k: "closingsDone" as TKey, v: <span className="font-mono text-2xl font-bold">{r?.closings ?? 0}</span> },
-            { k: "shortageDays" as TKey, v: <span className={cn("font-mono text-2xl font-bold", (r?.shortage_days ?? 0) > 0 && "text-red-400")}>{r?.shortage_days ?? 0}</span> },
+            { k: "shortageDays" as TKey, v: <span className={cn("font-mono text-2xl font-bold", (r?.shortage_days ?? 0) > 0 && "text-destructive")}>{r?.shortage_days ?? 0}</span> },
           ].map((x) => (
             <Card key={x.k} className="p-5">
               <div className="text-xs uppercase tracking-wider text-muted-foreground">{t(x.k)}</div>
@@ -85,13 +85,13 @@ export default function Reports() {
           <div className="mt-4 h-60" data-testid="report-daily-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={r?.days ?? []} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="rgb(51 65 85 / 0.5)" />
-                <XAxis dataKey="date" tickFormatter={dayFmt} tickLine={false} axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10 }} interval={0} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fill: "#94A3B8", fontSize: 11 }} width={48} />
+                <CartesianGrid vertical={false} stroke="#E8ECF3" />
+                <XAxis dataKey="date" tickFormatter={dayFmt} tickLine={false} axisLine={false} tick={{ fill: "#8A97AB", fontSize: 10 }} interval={0} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fill: "#8A97AB", fontSize: 11 }} width={48} />
                 <Tooltip
                   cursor={{ fill: "rgb(148 163 184 / 0.08)" }}
-                  contentStyle={{ background: "#131D33", border: "1px solid rgb(51 65 85)", borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: "#F8FAFC" }}
+                  contentStyle={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: "#24324A" }}
                   labelFormatter={(label: string) => fmtDate(label, lang)}
                   formatter={(value: number) => [fcfa(value), t("commission")]}
                 />
@@ -103,7 +103,7 @@ export default function Reports() {
         </Card>
 
         <Card className="p-6 md:col-span-12 lg:col-span-4">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"><Trophy className="size-3.5 text-momo" />{t("bestDays")}</div>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"><Trophy className="size-3.5 text-momo-ink" />{t("bestDays")}</div>
           <ol className="mt-3 space-y-2" data-testid="report-best-days">
             {(r?.best_days ?? []).map((d, i) => (
               <li key={d.date} className="flex items-center gap-3 rounded-lg border border-border p-3" data-testid={`report-best-day-${i + 1}`}>
@@ -151,7 +151,7 @@ export default function Reports() {
         </Card>
 
         {(r?.shortage_total ?? 0) > 0 && (
-          <Card className="flex items-center gap-3 border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300 md:col-span-12" data-testid="report-shortage-warning">
+          <Card className="flex items-center gap-3 border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive md:col-span-12" data-testid="report-shortage-warning">
             <AlertTriangle className="size-5 shrink-0" />
             {t("shortages")}: −{fcfa(r?.shortage_total ?? 0)} · {r?.shortage_days} {t("shortageDays").toLowerCase()}
           </Card>

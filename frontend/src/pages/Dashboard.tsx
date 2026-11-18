@@ -18,7 +18,7 @@ export function TxRow({ tx }: { tx: Transaction }) {
   const out = tx.transaction_type === "Withdrawal";
   return (
     <div className="flex items-center gap-3 py-3" data-testid={`tx-row-${tx.id}`}>
-      <div className={cn("grid size-9 shrink-0 place-items-center rounded-lg", out ? "bg-orange-money/15 text-orange-money" : tx.transaction_type === "Bill_Pay" ? "bg-eneo/15 text-sky-400" : "bg-cash/15 text-cash")}>
+      <div className={cn("grid size-9 shrink-0 place-items-center rounded-lg", out ? "bg-orange-money/15 text-orange-money" : tx.transaction_type === "Bill_Pay" ? "bg-eneo/15 text-eneo" : "bg-cash/15 text-cash")}>
         {out ? <ArrowUpFromLine className="size-4" /> : tx.transaction_type === "Bill_Pay" ? <Receipt className="size-4" /> : <ArrowDownToLine className="size-4" />}
       </div>
       <div className="min-w-0 flex-1">
@@ -45,10 +45,10 @@ export default function Dashboard() {
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
       {d && d.low_floats.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 sm:flex-row sm:items-center md:col-span-12" data-testid="low-float-alert">
-          <AlertTriangle className="size-5 shrink-0 text-red-400" />
+        <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 sm:flex-row sm:items-center md:col-span-12" data-testid="low-float-alert">
+          <AlertTriangle className="size-5 shrink-0 text-destructive" />
           <div className="flex-1 text-sm">
-            <span className="font-semibold text-red-300">{t("lowFloat")}: </span>
+            <span className="font-semibold text-destructive">{t("lowFloat")}: </span>
             {d.low_floats.map((ft) => {
               const f = d.floats.find((x) => x.float_type === ft);
               return (
@@ -58,7 +58,7 @@ export default function Dashboard() {
               );
             })}
           </div>
-          <Link to="/float" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "border-red-500/50 text-red-300")} data-testid="low-float-refill-link">{t("refillNow")}</Link>
+          <Link to="/float" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "border-destructive/40 text-destructive")} data-testid="low-float-refill-link">{t("refillNow")}</Link>
         </div>
       )}
       {/* hero */}
@@ -75,7 +75,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(d?.floats ?? []).map((f) => (
-              <Link to="/float" key={f.float_type} className={cn("rounded-lg border bg-background/40 p-3 transition-colors duration-150 hover:border-foreground/30", d?.low_floats.includes(f.float_type) ? "border-red-500/60" : "border-border")} data-testid={`dash-float-${f.float_type.toLowerCase()}`}>
+              <Link to="/float" key={f.float_type} className={cn("rounded-lg border bg-background/40 p-3 transition-colors duration-150 hover:border-foreground/30", d?.low_floats.includes(f.float_type) ? "border-destructive/40" : "border-border")} data-testid={`dash-float-${f.float_type.toLowerCase()}`}>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className={cn("size-2 rounded-full", FLOAT_ACCENT[f.float_type].dot)} />{t(f.float_type)}</div>
                 <div className="mt-1 text-lg"><Money value={f.current_balance} /></div>
               </Link>
@@ -95,7 +95,7 @@ export default function Dashboard() {
           <ArrowUpFromLine className="size-6 text-orange-money" /><span className="font-semibold">{t("logCashOut")}</span>
         </button>
         <button type="button" data-testid="pay-bill-btn" onClick={() => quick("Bill_Pay")} className="flex items-center gap-3 rounded-xl border border-eneo/30 bg-eneo/10 p-4 text-left transition-[background-color,transform] duration-150 hover:bg-eneo/20 active:scale-[0.98]">
-          <Receipt className="size-6 text-sky-400" /><span className="font-semibold">{t("payBill")}</span>
+          <Receipt className="size-6 text-eneo" /><span className="font-semibold">{t("payBill")}</span>
         </button>
       </Card>
 
@@ -124,7 +124,7 @@ export default function Dashboard() {
               </div>
               <Link to="/subscription" className="mt-3 inline-block text-xs font-semibold text-primary hover:underline" data-testid="dash-upgrade-link">{t("upgrade")} →</Link>
             </>
-          ) : d ? <div className="mt-2 text-xs font-semibold text-momo">{t("unlimited")}</div> : null}
+          ) : d ? <div className="mt-2 text-xs font-semibold text-momo-ink">{t("unlimited")}</div> : null}
         </div>
       </Card>
 

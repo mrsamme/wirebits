@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Wallet, Zap, ScrollText,
+  ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Store, Wallet, Undo2, ScrollText,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { endSession } from "@/lib/session";
+import { actingKiosk, endSession, setActingKiosk } from "@/lib/session";
 import { ApiError } from "@/lib/api";
 import type { TxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import TransactionForm from "./TransactionForm";
 import { QuickCtx } from "./quick";
+import WirebitsMark from "./WirebitsMark";
 import { LanguageToggle } from "./ui";
 
 const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
@@ -25,14 +26,15 @@ const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/reports", key: "navReport", icon: BarChart3, id: "reports" },
   { to: "/subscription", key: "navPlan", icon: CreditCard, id: "subscription" },
   { to: "/settings", key: "navSettings", icon: SlidersHorizontal, id: "settings" },
+  { to: "/kiosks", key: "navKiosks", icon: Store, id: "kiosks" },
 ];
+// Owners viewing a linked kiosk can only read and record transactions.
+const ACTING_HIDDEN = new Set(["subscription", "settings", "kiosks"]);
 
 function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5" data-testid="brand-logo-link">
-      <span className="relative grid size-9 place-items-center rounded-lg bg-gradient-to-br from-momo to-orange-money text-black">
-        <Zap className="size-5" strokeWidth={2.5} />
-      </span>
+      <WirebitsMark />
       <span className="leading-none">
         <span className="block font-heading text-lg font-bold">Wirebits</span>
         <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Mobile Money</span>
@@ -43,9 +45,10 @@ function Logo() {
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
+  const acting = actingKiosk();
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.map((n) => (
+      {NAV.filter((n) => !acting || !ACTING_HIDDEN.has(n.id)).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -74,6 +77,7 @@ export default function AppShell() {
   const navigate = useNavigate();
   const [quick, setQuick] = useState<TxType | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const acting = actingKiosk();
 
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
@@ -110,7 +114,7 @@ export default function AppShell() {
         </aside>
 
         {/* header */}
-        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-background/80 backdrop-blur-xl lg:pl-64 print:hidden">
+        <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-xl lg:pl-64 print:hidden">
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
             <button type="button" className="lg:hidden" onClick={() => setMenuOpen(true)} data-testid="mobile-menu-btn" aria-label="Menu">
               <Menu className="size-5" />
@@ -140,6 +144,20 @@ export default function AppShell() {
           </SheetContent>
         </Sheet>
 
+        {acting && (
+          <div className="sticky top-14 z-10 border-b border-primary/30 bg-primary/10 px-4 py-2 backdrop-blur lg:pl-[calc(16rem+1.5rem)] print:hidden" data-testid="acting-banner">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 text-sm">
+              <Store className="size-4 text-primary" />
+              <span>{t("actingAs")} <strong data-testid="acting-kiosk-name">{acting.name}</strong></span>
+              <span className="text-xs text-muted-foreground">· {t("actingHint")}</span>
+              <button type="button" onClick={() => setActingKiosk(null, "/kiosks")} data-testid="acting-back-btn"
+                className="ml-auto inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90">
+                <Undo2 className="size-3.5" />{t("backToMine")}
+              </button>
+            </div>
+          </div>
+        )}
+
         <main key={loc.pathname} className="animate-rise px-4 pb-28 pt-6 sm:px-6 lg:pl-[calc(16rem+2rem)] lg:pr-8 lg:pb-12 print:animate-none print:p-0">
           <div className="mx-auto max-w-7xl"><Outlet /></div>
         </main>
@@ -152,7 +170,7 @@ export default function AppShell() {
           <button type="button" data-testid="mobile-quick-cashout-btn" onClick={() => openQuick("Withdrawal")} className="flex flex-col items-center gap-0.5 rounded-lg bg-orange-money/15 py-2 text-[11px] font-semibold text-orange-money">
             <ArrowUpFromLine className="size-4" />{t("Withdrawal")}
           </button>
-          <button type="button" data-testid="mobile-quick-bill-btn" onClick={() => openQuick("Bill_Pay")} className="flex flex-col items-center gap-0.5 rounded-lg bg-eneo/15 py-2 text-[11px] font-semibold text-sky-400">
+          <button type="button" data-testid="mobile-quick-bill-btn" onClick={() => openQuick("Bill_Pay")} className="flex flex-col items-center gap-0.5 rounded-lg bg-eneo/15 py-2 text-[11px] font-semibold text-eneo">
             <Receipt className="size-4" />{t("navBills")}
           </button>
         </div>

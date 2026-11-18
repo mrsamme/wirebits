@@ -20,9 +20,14 @@ type JsonBody = unknown;
 
 async function request<T>(method: string, path: string, body?: JsonBody): Promise<T> {
   // Auth rides the httpOnly session cookie automatically — never add auth headers here.
+  // X-Kiosk-Id is not auth: it only selects which linked kiosk an owner is viewing (server re-checks the link).
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const acting = localStorage.getItem("wb_acting_id");
+  if (acting) headers["X-Kiosk-Id"] = acting;
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 

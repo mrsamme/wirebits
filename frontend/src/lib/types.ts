@@ -15,6 +15,7 @@ export interface Profile {
   subscription_status: Plan;
   pro_until: string | null;
   float_alerts: Record<string, number>;
+  invite_code: string | null;
   created_at: string;
 }
 
@@ -232,7 +233,41 @@ export interface Payment {
   network: "MTN" | "Orange";
   phone: string;
   reference: string;
+  status: "pending" | "successful" | "failed";
+  provider: "simulated" | "campay" | "notchpay";
+  provider_ref: string;
+  ussd_code: string;
   created_at: string;
+}
+
+export interface PaymentConfig {
+  mode: "simulated" | "campay" | "notchpay";
+  test_mode: boolean;
+}
+
+export interface InviteCode {
+  code: string;
+}
+
+export interface LinkIn {
+  code: string;
+}
+
+export interface KioskSummary {
+  kiosk_id: string;
+  business_name: string;
+  operator_name: string;
+  city_region: string;
+  phone_number: string;
+  email: string;
+  subscription_status: Plan;
+  floats: FloatBalance[];
+  total_working_capital: number;
+  today_commission: number;
+  today_tx_count: number;
+  low_floats: FloatType[];
+  last_closing: EodClosing | null;
+  closed_today: boolean;
 }
 
 export interface CheckoutOut {

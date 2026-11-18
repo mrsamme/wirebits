@@ -9,6 +9,7 @@ import ClosingWizard from "@/pages/ClosingWizard";
 import Subscription from "@/pages/Subscription";
 import Settings from "@/pages/Settings";
 import Reports from "@/pages/Reports";
+import Kiosks from "@/pages/Kiosks";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/kiosks" element={<Kiosks />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -19,7 +19,7 @@ type BillProvider = Exclude<Provider, "None">;
 const PROVIDERS: { id: BillProvider; name: string; desc: string; icon: typeof Tv; color: string; plans: string[]; accountKey: TKey; placeholder: string }[] = [
   { id: "ENEO", name: "ENEO", desc: "Électricité", icon: Lightbulb, color: "border-eneo bg-eneo/15", plans: ["Prepaid", "Postpaid"], accountKey: "meterNumber", placeholder: "0123456789" },
   { id: "Camwater", name: "Camwater", desc: "Eau", icon: Droplets, color: "border-camwater bg-camwater/15", plans: ["Postpaid"], accountKey: "contractNumber", placeholder: "CW123456" },
-  { id: "Canal+", name: "Canal+", desc: "Télévision", icon: Tv, color: "border-slate-400 bg-slate-700/40", plans: ["Access", "Evasion", "Tout Canal+"], accountKey: "cardId", placeholder: "12345678901234" },
+  { id: "Canal+", name: "Canal+", desc: "Télévision", icon: Tv, color: "border-foreground/30 bg-foreground/5", plans: ["Access", "Evasion", "Tout Canal+"], accountKey: "cardId", placeholder: "12345678901234" },
 ];
 
 export default function BillPay() {

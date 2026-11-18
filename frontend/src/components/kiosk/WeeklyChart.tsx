@@ -33,13 +33,13 @@ export default function WeeklyChart() {
           <div className="mt-4 h-56" data-testid="weekly-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="rgb(51 65 85 / 0.5)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#94A3B8", fontSize: 11 }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fill: "#94A3B8", fontSize: 11 }} width={48} />
+                <CartesianGrid vertical={false} stroke="#E8ECF3" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#8A97AB", fontSize: 11 }} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fill: "#8A97AB", fontSize: 11 }} width={48} />
                 <Tooltip
                   cursor={{ fill: "rgb(148 163 184 / 0.08)" }}
-                  contentStyle={{ background: "#131D33", border: "1px solid rgb(51 65 85)", borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: "#F8FAFC" }}
+                  contentStyle={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: "#24324A" }}
                   formatter={(value: number, name: string) => [fcfa(value), name]}
                 />
                 {NETS.map((n, i) => (
@@ -51,8 +51,8 @@ export default function WeeklyChart() {
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-3 lg:w-64 lg:grid-cols-1">
           <div className="col-span-2 rounded-xl border border-border bg-muted/30 p-4 lg:col-span-1" data-testid="weekly-top-network">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground"><Trophy className="size-3.5 text-momo" />{t("topSim")}</div>
-            <div className={cn("mt-1 font-heading text-xl font-bold", top?.key === "MTN" ? "text-momo" : top?.key === "Orange" ? "text-orange-money" : "")}>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground"><Trophy className="size-3.5 text-momo-ink" />{t("topSim")}</div>
+            <div className={cn("mt-1 font-heading text-xl font-bold", top?.key === "MTN" ? "text-momo-ink" : top?.key === "Orange" ? "text-orange-money" : "")}>
               {top ? top.label : "—"}
             </div>
             {!top && w && <div className="text-xs text-muted-foreground">{t("noEarnings")}</div>}

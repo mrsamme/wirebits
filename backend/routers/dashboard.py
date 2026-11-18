@@ -1,4 +1,3 @@
-import secrets
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
@@ -8,8 +7,7 @@ from lib.dates import today_iso
 from lib.db import db
 from lib.rates import _tz, local_day_bounds
 from models.schemas import (
-    FREE_MONTHLY_LIMIT, CheckoutIn, CheckoutOut, Dashboard, Payment, Profile, Transaction, WeeklyEarnings,
-    WeeklyPoint, now_utc,
+    FREE_MONTHLY_LIMIT, Dashboard, Profile, Transaction, WeeklyEarnings, WeeklyPoint,
 )
 from routers.floats import get_floats
 from routers.transactions import month_count
@@ -62,28 +60,3 @@ async def weekly(profile: Profile = Depends(current_profile)):
     totals = {n: sum(b[n] for b in buckets.values()) for n in ("MTN", "Orange", "Other")}
     top = max(totals, key=lambda n: totals[n]) if any(totals.values()) else None
     return WeeklyEarnings(days=[WeeklyPoint(date=d, **buckets[d]) for d in days], totals=totals, top_network=top)
-
-
-@router.post("/subscription/checkout", response_model=CheckoutOut)
-async def checkout(body: CheckoutIn, profile: Profile = Depends(current_profile)):
-    """SIMULATED mobile-money checkout: no real money moves; account becomes Pro for 30 days."""
-    payment = Payment(profile_id=profile.id, network=body.network, phone=body.phone.strip(),
-                      reference=f"{'MP' if body.network == 'MTN' else 'OM'}{secrets.token_hex(5).upper()}")
-    await db.payments.insert_one(payment.model_dump())
-    base = profile.pro_until if profile.subscription_status == "pro" and profile.pro_until else now_utc()
-    until = base + timedelta(days=30)
-    await db.profiles.update_one({"id": profile.id}, {"$set": {"subscription_status": "pro", "pro_until": until}})
-    return CheckoutOut(profile=profile.model_copy(update={"subscription_status": "pro", "pro_until": until}),
-                       payment=payment)
-
-
-@router.post("/subscription/cancel", response_model=Profile)
-async def cancel(profile: Profile = Depends(current_profile)):
-    await db.profiles.update_one({"id": profile.id}, {"$set": {"subscription_status": "free", "pro_until": None}})
-    return profile.model_copy(update={"subscription_status": "free", "pro_until": None})
-
-
-@router.get("/subscription/payments", response_model=list[Payment])
-async def payments(profile: Profile = Depends(current_profile)):
-    docs = await db.payments.find({"profile_id": profile.id}, {"_id": 0}).sort("created_at", -1).to_list(24)
-    return [Payment(**d) for d in docs]

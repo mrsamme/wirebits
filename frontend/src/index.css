@@ -11,11 +11,12 @@
     --font-heading: 'Outfit Variable', sans-serif;
     --font-sans: 'Plus Jakarta Sans Variable', sans-serif;
     --font-mono: 'JetBrains Mono Variable', monospace;
-    --color-momo: #FFCC00;
-    --color-orange-money: #FF6600;
-    --color-cash: #10B981;
-    --color-eneo: #0284C7;
-    --color-camwater: #0D9488;
+    --color-momo: #F4C842;
+    --color-momo-ink: #9A7400;
+    --color-orange-money: #F2894A;
+    --color-cash: #3AA57E;
+    --color-eneo: #4A8FD6;
+    --color-camwater: #3AA49B;
     --color-panel: var(--panel);
     --color-elevated: var(--elevated);
     --color-sidebar-ring: var(--sidebar-ring);
@@ -66,45 +67,45 @@
 }
 
 @keyframes pulse-ring {
-    0% { box-shadow: 0 0 0 0 rgb(255 204 0 / 0.55); }
+    0% { box-shadow: 0 0 0 0 rgb(244 200 66 / 0.55); }
     100% { box-shadow: 0 0 0 18px rgb(255 204 0 / 0); }
 }
 
 :root {
-    --background: #F4F6FA;
-    --foreground: #090D14;
+    --background: #F5F7FB;
+    --foreground: #24324A;
     --panel: #FFFFFF;
     --elevated: #FFFFFF;
     --card: #FFFFFF;
-    --card-foreground: #090D14;
+    --card-foreground: #24324A;
     --popover: #FFFFFF;
-    --popover-foreground: #090D14;
-    --primary: #0284C7;
+    --popover-foreground: #24324A;
+    --primary: #3D84D6;
     --primary-foreground: #FFFFFF;
-    --secondary: #E2E8F0;
-    --secondary-foreground: #0F172A;
-    --muted: #EEF2F7;
-    --muted-foreground: #475569;
-    --accent: #E0F2FE;
-    --accent-foreground: #075985;
-    --destructive: #DC2626;
-    --border: #D9E0EA;
-    --input: #CBD5E1;
-    --ring: #0284C7;
-    --chart-1: #FFCC00;
-    --chart-2: #FF6600;
-    --chart-3: #10B981;
-    --chart-4: #0284C7;
-    --chart-5: #0D9488;
-    --radius: 0.75rem;
+    --secondary: #EDF2F9;
+    --secondary-foreground: #24324A;
+    --muted: #F0F3F8;
+    --muted-foreground: #6B7A90;
+    --accent: #E7F0FB;
+    --accent-foreground: #2B5E99;
+    --destructive: #D9534F;
+    --border: #E3E8F0;
+    --input: #D8DFEA;
+    --ring: #8FB8EA;
+    --chart-1: #F4C842;
+    --chart-2: #F2894A;
+    --chart-3: #3AA57E;
+    --chart-4: #4A8FD6;
+    --chart-5: #3AA49B;
+    --radius: 0.9rem;
     --sidebar: #FFFFFF;
-    --sidebar-foreground: #090D14;
-    --sidebar-primary: #0284C7;
+    --sidebar-foreground: #24324A;
+    --sidebar-primary: #3D84D6;
     --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #EEF2F7;
-    --sidebar-accent-foreground: #090D14;
-    --sidebar-border: #D9E0EA;
-    --sidebar-ring: #0284C7;
+    --sidebar-accent: #EEF4FC;
+    --sidebar-accent-foreground: #24324A;
+    --sidebar-border: #E3E8F0;
+    --sidebar-ring: #8FB8EA;
 }
 
 .dark {
@@ -143,8 +144,11 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     }
+  [data-slot="card"] {
+    box-shadow: 0 1px 2px rgb(36 50 74 / 0.04), 0 4px 16px rgb(36 50 74 / 0.04);
+  }
   html {
     @apply font-sans;
     }

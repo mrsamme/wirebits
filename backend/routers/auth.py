@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pymongo.errors import DuplicateKeyError
 
-from lib.auth import clear_session, current_profile, hash_password, set_session, verify_password
+from lib.auth import clear_session, hash_password, session_profile, set_session, verify_password
 from lib.db import db
 from models.schemas import FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, new_id, now_utc
 
@@ -10,8 +10,8 @@ router = APIRouter(tags=["auth"])
 FLOAT_TYPES = ["Physical_Cash", "MTN_MoMo_Float", "Orange_Money_Float"]
 
 
-@router.post("/auth/signup", response_model=Profile)
-async def signup(body: SignupIn, response: Response):
+async def create_account(body: SignupIn) -> Profile:
+    """Creates user + profile + 3 empty floats. Used by signup and by owners creating kiosk accounts."""
     email = body.email.lower()
     pid = new_id()
     try:
@@ -22,9 +22,17 @@ async def signup(body: SignupIn, response: Response):
         id=pid, email=email, business_name=body.business_name, operator_name=body.operator_name,
         phone_number=body.phone_number, city_region=body.city_region, created_at=now_utc(),
     )
-    await db.profiles.insert_one(profile.model_dump())
+    doc = profile.model_dump()
+    doc.pop("invite_code")  # absent (not null) so the partial unique index ignores it
+    await db.profiles.insert_one(doc)
     await db.floats.insert_many([FloatBalance(profile_id=pid, float_type=t).model_dump() for t in FLOAT_TYPES])
-    set_session(response, pid)
+    return profile
+
+
+@router.post("/auth/signup", response_model=Profile)
+async def signup(body: SignupIn, response: Response):
+    profile = await create_account(body)
+    set_session(response, profile.id)
     return profile
 
 
@@ -47,12 +55,12 @@ async def logout(response: Response):
 
 
 @router.get("/auth/me", response_model=Profile)
-async def me(profile: Profile = Depends(current_profile)):
+async def me(profile: Profile = Depends(session_profile)):
     return profile
 
 
 @router.patch("/profile", response_model=Profile)
-async def update_profile(body: ProfileUpdate, profile: Profile = Depends(current_profile)):
+async def update_profile(body: ProfileUpdate, profile: Profile = Depends(session_profile)):
     changes = body.model_dump(exclude_none=True)
     if changes:
         await db.profiles.update_one({"id": profile.id}, {"$set": changes})
