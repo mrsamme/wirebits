@@ -7,7 +7,16 @@ from lib.auth import session_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import local_day_bounds
-from models.schemas import EodClosing, InviteCode, KioskSummary, LinkIn, Profile, SignupIn, now_utc
+from typing import Optional
+
+from fastapi import Query
+
+from lib.auth import hash_password, verify_password
+from models.schemas import (
+    Attendant, AttendantIn, EodClosing, InviteCode, KioskComparison, KioskRank, KioskSummary, LinkIn, Profile, SignupIn,
+    StaffList, new_id, now_utc,
+)
+from routers.reports import MONTH_RX, compute_month
 from routers.auth import create_account
 from routers.floats import get_floats
 
@@ -81,3 +90,66 @@ async def list_kiosks(profile: Profile = Depends(session_profile)):
             last_closing=EodClosing(**last) if last else None, closed_today=bool(last and last["closing_date"] == today_iso()),
         ))
     return out
+
+
+async def _linked_kiosk(owner: Profile, kiosk_id: str) -> dict:
+    if not await db.owner_links.find_one({"owner_id": owner.id, "kiosk_id": kiosk_id}):
+        raise HTTPException(status_code=404, detail="Kiosk not linked")
+    k = await db.profiles.find_one({"id": kiosk_id}, {"_id": 0})
+    if not k:
+        raise HTTPException(status_code=404, detail="Kiosk not found")
+    if not k.get("staff_code"):
+        k["staff_code"] = f"K-{secrets.token_hex(3).upper()}"
+        await db.profiles.update_one({"id": kiosk_id}, {"$set": {"staff_code": k["staff_code"]}})
+    return k
+
+
+async def _staff_list(k: dict) -> StaffList:
+    docs = await db.attendants.find({"kiosk_id": k["id"], "active": True}, {"_id": 0, "pin_hash": 0}).sort("created_at", 1).to_list(50)
+    return StaffList(staff_code=k["staff_code"], staff=[Attendant(**d) for d in docs])
+
+
+@router.get("/owner/kiosks/{kiosk_id}/staff", response_model=StaffList)
+async def list_staff(kiosk_id: str, profile: Profile = Depends(session_profile)):
+    return await _staff_list(await _linked_kiosk(profile, kiosk_id))
+
+
+@router.post("/owner/kiosks/{kiosk_id}/staff", response_model=StaffList)
+async def add_staff(kiosk_id: str, body: AttendantIn, profile: Profile = Depends(session_profile)):
+    k = await _linked_kiosk(profile, kiosk_id)
+    async for a in db.attendants.find({"kiosk_id": kiosk_id, "active": True}):
+        if verify_password(body.pin, a["pin_hash"]):
+            raise HTTPException(status_code=409, detail="Another attendant already uses this PIN")
+    await db.attendants.insert_one({"id": new_id(), "kiosk_id": kiosk_id, "name": body.name.strip(),
+                                    "pin_hash": hash_password(body.pin), "active": True, "created_at": now_utc()})
+    return await _staff_list(k)
+
+
+@router.delete("/owner/kiosks/{kiosk_id}/staff/{staff_id}", response_model=StaffList)
+async def remove_staff(kiosk_id: str, staff_id: str, profile: Profile = Depends(session_profile)):
+    k = await _linked_kiosk(profile, kiosk_id)
+    res = await db.attendants.update_one({"id": staff_id, "kiosk_id": kiosk_id, "active": True}, {"$set": {"active": False}})
+    if not res.modified_count:
+        raise HTTPException(status_code=404, detail="Attendant not found")
+    return await _staff_list(k)
+
+
+@router.get("/owner/comparison", response_model=KioskComparison)
+async def comparison(month: Optional[str] = Query(default=None, pattern=MONTH_RX), profile: Profile = Depends(session_profile)):
+    links = await db.owner_links.find({"owner_id": profile.id}, {"_id": 0}).to_list(100)
+    rows: list[KioskRank] = []
+    m = month
+    for link in links:
+        k = await db.profiles.find_one({"id": link["kiosk_id"]}, {"_id": 0, "id": 1, "business_name": 1, "city_region": 1})
+        if not k:
+            continue
+        r = await compute_month(k["id"], month)
+        m = r.month
+        rows.append(KioskRank(kiosk_id=k["id"], business_name=k["business_name"], city_region=k["city_region"],
+                              commission=r.commission, bill_fees=r.bill_fees, shortage_total=r.shortage_total,
+                              surplus_total=r.surplus_total, net_profit=r.net_profit, tx_count=r.tx_count,
+                              shortage_days=r.shortage_days, closings=r.closings))
+    rows.sort(key=lambda x: x.net_profit, reverse=True)
+    if m is None:
+        m = (await compute_month(profile.id, None)).month
+    return KioskComparison(month=m, kiosks=rows)

@@ -117,7 +117,13 @@ async def seed_owner(demo_pid: str):
         {"owner_id": "owner-0001", "kiosk_id": demo_pid, "created_at": now},
         {"owner_id": "owner-0001", "kiosk_id": "kiosk-0002", "created_at": now},
     ])
-    await db.profiles.update_one({"id": demo_pid}, {"$set": {"invite_code": "WB-DEMO01"}})
+    await db.profiles.update_one({"id": demo_pid}, {"$set": {"invite_code": "WB-DEMO01", "staff_code": "K-AKWA01"}})
+    await db.attendants.delete_many({"kiosk_id": demo_pid})
+    await db.attendants.insert_many([
+        {"id": "staff-0001", "kiosk_id": demo_pid, "name": "Brice", "pin_hash": hash_password("1234"), "active": True, "created_at": now},
+        {"id": "staff-0002", "kiosk_id": demo_pid, "name": "Aïcha", "pin_hash": hash_password("5678"), "active": True, "created_at": now},
+    ])
+    await db.staff_login_attempts.delete_many({})
     print(f"Seeded owner {OWNER_EMAIL} linked to 2 kiosks")
 
 

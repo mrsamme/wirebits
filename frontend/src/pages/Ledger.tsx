@@ -111,6 +111,7 @@ export default function Ledger() {
                   <TableHead className="text-right">{t("amount")}</TableHead>
                   <TableHead className="text-right">{t("fee")}</TableHead>
                   <TableHead className="text-right">{t("commission")}</TableHead>
+                  <TableHead>{t("recordedBy")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -130,10 +131,11 @@ export default function Ledger() {
                     <TableCell className={cn("whitespace-nowrap text-right font-mono font-semibold", tx.transaction_type === "Withdrawal" && "text-orange-money")}>{fcfa(tx.amount)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right font-mono text-xs">{fcfa(tx.fee_charged)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right font-mono text-xs text-cash">+{fcfa(tx.commission_earned)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground" data-testid={`ledger-recorded-by-${tx.id}`}>{tx.recorded_by || "—"}</TableCell>
                   </TableRow>
                 ))}
                 {list && list.items.length === 0 && (
-                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground" data-testid="ledger-empty">{t("noResults")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground" data-testid="ledger-empty">{t("noResults")}</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

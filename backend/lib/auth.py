@@ -22,6 +22,9 @@ COOKIE_NAME = "kf_session"
 SESSION_DAYS = 7
 ACT_HEADER = "x-kiosk-id"
 ACT_ALLOWED_WRITES = {("POST", "/api/transactions")}
+# Attendants (PIN login) run daily operations only: no owner tools, billing, rates, alerts or profile edits.
+STAFF_BLOCKED_PREFIXES = ("/api/owner", "/api/subscription")
+STAFF_BLOCKED_WRITES = {"/api/rates", "/api/floats/alerts", "/api/profile"}
 _ALGO = "HS256"
 
 
@@ -44,10 +47,11 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(check, digest)
 
 
-def set_session(response: Response, profile_id: str) -> None:
-    token = jwt.encode(
-        {"sub": profile_id, "exp": now_utc() + timedelta(days=SESSION_DAYS)}, _secret(), algorithm=_ALGO
-    )
+def set_session(response: Response, profile_id: str, staff_id: str | None = None) -> None:
+    claims = {"sub": profile_id, "exp": now_utc() + timedelta(days=1 if staff_id else SESSION_DAYS)}
+    if staff_id:
+        claims["staff"] = staff_id
+    token = jwt.encode(claims, _secret(), algorithm=_ALGO)
     response.set_cookie(
         COOKIE_NAME, token, httponly=True, secure=True, samesite="lax",
         max_age=SESSION_DAYS * 86400, path="/",
@@ -80,6 +84,17 @@ async def session_profile(request: Request) -> Profile:
     p = await load_profile(payload.get("sub", ""))
     if not p:
         raise HTTPException(status_code=401, detail="Account not found")
+    request.state.actor = p.operator_name
+    staff_id = payload.get("staff")
+    if staff_id:
+        a = await db.attendants.find_one({"id": staff_id, "kiosk_id": p.id, "active": True})
+        if not a:
+            raise HTTPException(status_code=401, detail="Attendant access was removed")
+        path, method = request.url.path, request.method
+        if path.startswith(STAFF_BLOCKED_PREFIXES) or (method != "GET" and path in STAFF_BLOCKED_WRITES):
+            raise HTTPException(status_code=403, detail="Attendants cannot change this — ask the owner")
+        request.state.actor = a["name"]
+        p = p.model_copy(update={"staff_name": a["name"]})
     return p
 
 
@@ -95,4 +110,5 @@ async def current_profile(request: Request) -> Profile:
     kiosk = await load_profile(kid)
     if not kiosk:
         raise HTTPException(status_code=404, detail="Kiosk not found")
+    request.state.actor = f"{me.operator_name} (owner)"
     return kiosk

@@ -120,6 +120,11 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
             </Link>
           </p>
           {mode === "login" && (
+            <Link to="/staff-login" className="mt-4 block rounded-lg border border-border bg-card p-3 text-center text-sm font-semibold text-primary transition-colors duration-150 hover:border-primary/50" data-testid="login-staff-link">
+              {t("staffLoginLink")}
+            </Link>
+          )}
+          {mode === "login" && (
             <button
               type="button"
               data-testid="login-demo-fill-btn"

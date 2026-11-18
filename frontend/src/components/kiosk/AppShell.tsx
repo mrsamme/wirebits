@@ -46,9 +46,11 @@ function Logo() {
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const acting = actingKiosk();
+  const me = useMe();
+  const limited = acting || me.data?.staff_name;
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.filter((n) => !acting || !ACTING_HIDDEN.has(n.id)).map((n) => (
+      {NAV.filter((n) => !limited || !ACTING_HIDDEN.has(n.id)).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -100,7 +102,7 @@ export default function AppShell() {
           <div className="space-y-3 border-t border-sidebar-border pt-4">
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold" data-testid="sidebar-business-name">{profile?.business_name ?? "—"}</div>
-              <div className="truncate text-xs text-muted-foreground">{profile?.operator_name} · {profile?.city_region}</div>
+              <div className="truncate text-xs text-muted-foreground">{profile?.staff_name ? `${t("attendant")}: ${profile.staff_name}` : profile?.operator_name} · {profile?.city_region}</div>
             </div>
             <button
               type="button"
@@ -121,6 +123,9 @@ export default function AppShell() {
             </button>
             <div className="lg:hidden"><Logo /></div>
             <div className="ml-auto flex items-center gap-2">
+              {profile?.staff_name && (
+                <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground" data-testid="header-staff-badge">{t("attendant")}: {profile.staff_name}</span>
+              )}
               <Link to="/subscription" data-testid="header-plan-badge">
                 <Badge variant={plan === "pro" ? "default" : "outline"} className={cn("font-mono uppercase", plan === "pro" && "bg-momo text-black")}>
                   {plan === "pro" ? t("pro") : t("free")}

@@ -50,6 +50,8 @@ class Profile(BaseModel):
     pro_until: Optional[datetime] = None
     float_alerts: dict[str, int] = Field(default_factory=dict)
     invite_code: Optional[str] = None
+    staff_code: Optional[str] = None
+    staff_name: Optional[str] = None  # set on /auth/me when an attendant is signed in (never stored)
     created_at: datetime
 
 
@@ -121,6 +123,7 @@ class Transaction(BaseModel):
     account_number: str = ""
     bill_plan: str = ""
     note: str = ""
+    recorded_by: str = ""
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -311,3 +314,45 @@ class KioskSummary(BaseModel):
 class CheckoutOut(BaseModel):
     profile: Profile
     payment: Payment
+
+
+# ---------- attendants ----------
+class StaffLoginIn(BaseModel):
+    kiosk_code: str = Field(min_length=4, max_length=20)
+    pin: str = Field(pattern=r"^\d{4,6}$")
+
+
+class AttendantIn(BaseModel):
+    name: str = Field(min_length=2, max_length=40)
+    pin: str = Field(pattern=r"^\d{4,6}$")
+
+
+class Attendant(BaseModel):
+    id: str
+    kiosk_id: str
+    name: str
+    created_at: datetime
+
+
+class StaffList(BaseModel):
+    staff_code: str
+    staff: list[Attendant]
+
+
+class KioskRank(BaseModel):
+    kiosk_id: str
+    business_name: str
+    city_region: str
+    commission: int
+    bill_fees: int
+    shortage_total: int
+    surplus_total: int
+    net_profit: int
+    tx_count: int
+    shortage_days: int
+    closings: int
+
+
+class KioskComparison(BaseModel):
+    month: str
+    kiosks: list[KioskRank]

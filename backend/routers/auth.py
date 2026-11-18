@@ -3,7 +3,9 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.auth import clear_session, hash_password, session_profile, set_session, verify_password
 from lib.db import db
-from models.schemas import FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, new_id, now_utc
+from datetime import timedelta
+
+from models.schemas import FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
 
 router = APIRouter(tags=["auth"])
 
@@ -46,6 +48,30 @@ async def login(body: LoginIn, response: Response):
         raise HTTPException(status_code=401, detail="Account not found")
     set_session(response, user["id"])
     return Profile(**doc)
+
+
+@router.post("/auth/staff-login", response_model=Profile)
+async def staff_login(body: StaffLoginIn, response: Response):
+    code = body.kiosk_code.strip().upper()
+    lock = await db.staff_login_attempts.find_one({"code": code})
+    now = now_utc()
+    if lock and lock.get("locked_until") and lock["locked_until"] > now:
+        raise HTTPException(status_code=429, detail="Too many wrong PINs. Try again in 10 minutes.")
+    kiosk = await db.profiles.find_one({"staff_code": code}, {"_id": 0})
+    match = None
+    if kiosk:
+        async for a in db.attendants.find({"kiosk_id": kiosk["id"], "active": True}):
+            if verify_password(body.pin, a["pin_hash"]):
+                match = a
+                break
+    if not match:
+        fails = (lock or {}).get("fails", 0) + 1
+        upd = {"fails": 0, "locked_until": now + timedelta(minutes=10)} if fails >= 5 else {"fails": fails, "locked_until": None}
+        await db.staff_login_attempts.update_one({"code": code}, {"$set": upd}, upsert=True)
+        raise HTTPException(status_code=401, detail="Wrong kiosk code or PIN")
+    await db.staff_login_attempts.delete_one({"code": code})
+    set_session(response, kiosk["id"], staff_id=match["id"])
+    return Profile(**kiosk).model_copy(update={"staff_name": match["name"]})
 
 
 @router.post("/auth/logout")

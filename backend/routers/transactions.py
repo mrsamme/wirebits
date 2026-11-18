@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from lib.auth import current_profile
@@ -28,7 +28,7 @@ async def month_count(profile_id: str) -> int:
 
 
 @router.post("/transactions", response_model=Transaction)
-async def create_transaction(body: TransactionCreate, profile: Profile = Depends(current_profile)):
+async def create_transaction(body: TransactionCreate, request: Request, profile: Profile = Depends(current_profile)):
     if body.transaction_type == "Bill_Pay" and body.provider == "None":
         raise HTTPException(status_code=422, detail="Select a bill provider (ENEO, Camwater, Canal+)")
     provider = body.provider if body.transaction_type == "Bill_Pay" else "None"
@@ -61,6 +61,7 @@ async def create_transaction(body: TransactionCreate, profile: Profile = Depends
         amount=body.amount, fee_charged=fee, commission_earned=com, customer_phone=body.customer_phone.strip(),
         reference_code=body.reference_code.strip() or f"KF-{secrets.token_hex(4).upper()}",
         account_number=body.account_number.strip(), bill_plan=body.bill_plan.strip(), note=body.note.strip(),
+        recorded_by=getattr(request.state, "actor", "") or "",
     )
     await db.transactions.insert_one(tx.model_dump())
     ts = now_utc()
@@ -139,12 +140,12 @@ async def export_csv(
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Date (UTC)", "Network", "Type", "Provider", "Customer phone", "Account/Meter", "Reference",
-                "Amount (XAF)", "Fee (XAF)", "Commission (XAF)", "Note"])
+                "Amount (XAF)", "Fee (XAF)", "Commission (XAF)", "Note", "Recorded by"])
     for d in docs:
         created: datetime = d["created_at"]
         w.writerow([created.strftime("%Y-%m-%d %H:%M"), d["network"], d["transaction_type"], d["provider"],
                     d.get("customer_phone", ""), d.get("account_number", ""), d["reference_code"],
-                    d["amount"], d["fee_charged"], d["commission_earned"], d.get("note", "")])
+                    d["amount"], d["fee_charged"], d["commission_earned"], d.get("note", ""), d.get("recorded_by", "")])
     filename = f"wirebits-ledger-{now_utc().strftime('%Y%m%d')}.csv"
     return StreamingResponse(
         iter([buf.getvalue()]), media_type="text/csv",

@@ -16,6 +16,8 @@ export interface Profile {
   pro_until: string | null;
   float_alerts: Record<string, number>;
   invite_code: string | null;
+  staff_code: string | null;
+  staff_name: string | null;
   created_at: string;
 }
 
@@ -93,6 +95,7 @@ export interface Transaction {
   account_number: string;
   bill_plan: string;
   note: string;
+  recorded_by: string;
   created_at: string;
 }
 
@@ -273,4 +276,45 @@ export interface KioskSummary {
 export interface CheckoutOut {
   profile: Profile;
   payment: Payment;
+}
+
+export interface StaffLoginIn {
+  kiosk_code: string;
+  pin: string;
+}
+
+export interface AttendantIn {
+  name: string;
+  pin: string;
+}
+
+export interface Attendant {
+  id: string;
+  kiosk_id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface StaffList {
+  staff_code: string;
+  staff: Attendant[];
+}
+
+export interface KioskRank {
+  kiosk_id: string;
+  business_name: string;
+  city_region: string;
+  commission: number;
+  bill_fees: number;
+  shortage_total: number;
+  surplus_total: number;
+  net_profit: number;
+  tx_count: number;
+  shortage_days: number;
+  closings: number;
+}
+
+export interface KioskComparison {
+  month: string;
+  kiosks: KioskRank[];
 }

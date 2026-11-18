@@ -12,11 +12,18 @@ from models.schemas import DayStat, MonthlyReport, Profile
 router = APIRouter(tags=["reports"])
 
 
+MONTH_RX = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+
 @router.get("/reports/monthly", response_model=MonthlyReport)
 async def monthly(
-    month: Optional[str] = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+    month: Optional[str] = Query(default=None, pattern=MONTH_RX),
     profile: Profile = Depends(current_profile),
 ):
+    return await compute_month(profile.id, month)
+
+
+async def compute_month(profile_id: str, month: Optional[str]) -> MonthlyReport:
     """Commission + bill service fees + net cash discrepancies for one local calendar month."""
     tz = _tz()
     today = datetime.strptime(today_iso(), "%Y-%m-%d").date()
@@ -28,12 +35,12 @@ async def monthly(
     end = datetime.combine(nxt, time.min, tzinfo=tz)
 
     txs = await db.transactions.find(
-        {"profile_id": profile.id, "created_at": {"$gte": start, "$lt": end}},
+        {"profile_id": profile_id, "created_at": {"$gte": start, "$lt": end}},
         {"_id": 0, "network": 1, "transaction_type": 1, "amount": 1, "fee_charged": 1, "commission_earned": 1,
          "created_at": 1},
     ).to_list(50000)
     closings = await db.eod_closings.find(
-        {"profile_id": profile.id, "closing_date": {"$gte": first.isoformat(), "$lt": nxt.isoformat()}},
+        {"profile_id": profile_id, "closing_date": {"$gte": first.isoformat(), "$lt": nxt.isoformat()}},
         {"_id": 0, "closing_date": 1, "discrepancy_shortage": 1},
     ).to_list(40)
 

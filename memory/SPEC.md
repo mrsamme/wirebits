@@ -44,6 +44,14 @@ Email + password (pbkdf2), JWT in httpOnly cookie `kf_session` (secure, lax, 7 d
 - Mode: PAYMENT_PROVIDER env (campay|notchpay|simulated) if its keys exist, else CamPay if CAMPAY_APP_USERNAME+PASSWORD, else Notch Pay if NOTCHPAY_PUBLIC_KEY, else simulated. Currently NO KEYS → simulated.
 - Real flow: POST /api/subscription/checkout → pending payment (USSD push); frontend polls GET /api/subscription/payments/{id} every 4s; Pro activated once (idempotent pending→successful). Webhooks /api/webhooks/campay (JWT signature, CAMPAY_WEBHOOK_KEY) and /api/webhooks/notchpay (HMAC x-notch-signature, NOTCHPAY_WEBHOOK_HASH); status always re-read from provider. CAMPAY_BASE_URL defaults to demo.
 
+## Attendants (PIN login, /staff-login)
+- attendants {id, kiosk_id, name, pin_hash, active}. Only the linked owner manages them: GET/POST /api/owner/kiosks/{id}/staff, DELETE …/staff/{staff_id} (soft remove; that attendant's session gets 401). PINs 4–6 digits, unique per kiosk (409). Kiosk gets profile.staff_code "K-XXXXXX" (created on first staff call).
+- POST /api/auth/staff-login {kiosk_code, pin} → 1-day cookie with staff claim; 5 wrong PINs per code → 429 for 10 min. Attendants are blocked from /api/owner/*, /api/subscription/*, and writes to /api/rates, /api/floats/alerts, /api/profile (403). /auth/me returns staff_name.
+- Every transaction stores recorded_by (operator name, attendant name, or "<name> (owner)"); shown in ledger, recent feed and CSV.
+
+## Owner tools on /kiosks
+- Kiosk ranking: GET /api/owner/comparison?month= (net profit desc, uses reports.compute_month). Evening summary: client-built WhatsApp text of all kiosks (today's commission, capital, closing status, low balances) with wa.me button — no scheduled job.
+
 ## Look
 - Light, soft palette (no dark mode). Logo: signal-waves "W" (components/kiosk/WirebitsMark.tsx, public/favicon.svg); PWA manifest + apple-touch/192/512 icons.
 

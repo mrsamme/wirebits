@@ -16,6 +16,7 @@ import { setActingKiosk } from "@/lib/session";
 import type { InviteCode, KioskSummary, LinkIn, Profile, SignupIn } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FLOAT_ACCENT, Money, PageHeader } from "@/components/kiosk/ui";
+import { EveningSummary, KioskRanking, StaffButton } from "@/components/kiosk/OwnerTools";
 
 const EMPTY: SignupIn = { email: "", password: "", business_name: "", operator_name: "", phone_number: "", city_region: "" };
 
@@ -60,6 +61,7 @@ function KioskCard({ k, onUnlink }: { k: KioskSummary; onUnlink: (id: string) =>
         <Button className="flex-1" onClick={() => setActingKiosk({ id: k.kiosk_id, name: k.business_name })} data-testid={`kiosk-open-btn-${k.kiosk_id}`}>
           <Store className="size-4" />{t("open")}
         </Button>
+        <StaffButton kiosk={k} />
         <Button variant="outline" size="icon" aria-label={t("unlink")} onClick={() => onUnlink(k.kiosk_id)} data-testid={`kiosk-unlink-btn-${k.kiosk_id}`}>
           <Unlink className="size-4" />
         </Button>
@@ -125,6 +127,13 @@ export default function Kiosks() {
           <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3" data-testid="kiosks-empty">{t("noKiosks")}</Card>
         )}
       </div>
+
+      {list.length > 0 && (
+        <div className="mt-6 grid gap-4 2xl:grid-cols-[1.3fr_1fr]">
+          <KioskRanking />
+          <EveningSummary kiosks={list} />
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">

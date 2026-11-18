@@ -10,6 +10,7 @@ import Subscription from "@/pages/Subscription";
 import Settings from "@/pages/Settings";
 import Reports from "@/pages/Reports";
 import Kiosks from "@/pages/Kiosks";
+import StaffLogin from "@/pages/StaffLogin";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Auth mode="login" />} />
       <Route path="/signup" element={<Auth mode="signup" />} />
+      <Route path="/staff-login" element={<StaffLogin />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/ledger" element={<Ledger />} />

@@ -25,7 +25,7 @@ export function TxRow({ tx }: { tx: Transaction }) {
         <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
           {t(tx.transaction_type)} <NetworkBadge network={tx.network} /> <ProviderBadge provider={tx.provider} />
         </div>
-        <div className="truncate font-mono text-xs text-muted-foreground">{tx.customer_phone || tx.reference_code} · {fmtDateTime(tx.created_at, lang)}</div>
+        <div className="truncate font-mono text-xs text-muted-foreground">{tx.customer_phone || tx.reference_code} · {fmtDateTime(tx.created_at, lang)}{tx.recorded_by ? ` · ${tx.recorded_by}` : ""}</div>
       </div>
       <div className="shrink-0 text-right">
         <div className="whitespace-nowrap font-mono text-sm font-bold">{fcfa(tx.amount)}</div>
