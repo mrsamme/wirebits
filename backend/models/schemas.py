@@ -124,6 +124,7 @@ class Transaction(BaseModel):
     bill_plan: str = ""
     note: str = ""
     recorded_by: str = ""
+    recorded_by_staff_id: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -243,6 +244,8 @@ class EodClosing(BaseModel):
     status: Literal["balanced", "surplus", "shortage"]
     notes: str = ""
     cash_breakdown: dict[str, int] = Field(default_factory=dict)
+    closed_by: str = ""
+    closed_by_staff_id: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -356,3 +359,38 @@ class KioskRank(BaseModel):
 class KioskComparison(BaseModel):
     month: str
     kiosks: list[KioskRank]
+
+
+class StaffPerf(BaseModel):
+    staff_id: str
+    name: str
+    kiosk_id: str
+    business_name: str
+    active: bool
+    tx_count: int
+    volume: int
+    commission: int
+    closings: int
+    shortage_total: int
+    shortage_days: int
+
+
+class StaffPerformance(BaseModel):
+    month: str
+    staff: list[StaffPerf]
+
+
+class DailyEmailIn(BaseModel):
+    enabled: bool
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):(00|15|30|45)$")
+    lang: Literal["fr", "en"] = "fr"
+
+
+class DailyEmailSettings(DailyEmailIn):
+    email: str
+    last_sent_date: Optional[str] = None
+
+
+class EmailSent(BaseModel):
+    ok: bool = True
+    sent_to: str

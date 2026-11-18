@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -6,7 +7,7 @@ from pydantic import BaseModel, Field
 from lib.auth import session_profile
 from lib.dates import today_iso
 from lib.db import db
-from lib.rates import local_day_bounds
+from lib.rates import _tz, local_day_bounds
 from typing import Optional
 
 from fastapi import Query
@@ -14,7 +15,7 @@ from fastapi import Query
 from lib.auth import hash_password, verify_password
 from models.schemas import (
     Attendant, AttendantIn, EodClosing, InviteCode, KioskComparison, KioskRank, KioskSummary, LinkIn, Profile, SignupIn,
-    StaffList, new_id, now_utc,
+    StaffList, StaffPerf, StaffPerformance, new_id, now_utc,
 )
 from routers.reports import MONTH_RX, compute_month
 from routers.auth import create_account
@@ -153,3 +154,39 @@ async def comparison(month: Optional[str] = Query(default=None, pattern=MONTH_RX
     if m is None:
         m = (await compute_month(profile.id, None)).month
     return KioskComparison(month=m, kiosks=rows)
+
+
+@router.get("/owner/staff-performance", response_model=StaffPerformance)
+async def staff_performance(month: Optional[str] = Query(default=None, pattern=MONTH_RX), profile: Profile = Depends(session_profile)):
+    """Per-attendant operations, commissions and closing shortages for one local month, across linked kiosks."""
+    m = month or today_iso()[:7]
+    first = datetime.strptime(m + "-01", "%Y-%m-%d").date()
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    tz = _tz()
+    start, end = datetime.combine(first, time.min, tzinfo=tz), datetime.combine(nxt, time.min, tzinfo=tz)
+    links = await db.owner_links.find({"owner_id": profile.id}, {"_id": 0}).to_list(100)
+    names = {k["id"]: k["business_name"] for k in await db.profiles.find(
+        {"id": {"$in": [lk["kiosk_id"] for lk in links]}}, {"_id": 0, "id": 1, "business_name": 1}).to_list(100)}
+    staff = await db.attendants.find({"kiosk_id": {"$in": list(names)}}, {"_id": 0, "pin_hash": 0}).to_list(500)
+    ids = [a["id"] for a in staff]
+    tx = {r["_id"]: r for r in await db.transactions.aggregate([
+        {"$match": {"recorded_by_staff_id": {"$in": ids}, "created_at": {"$gte": start, "$lt": end}}},
+        {"$group": {"_id": "$recorded_by_staff_id", "c": {"$sum": 1}, "v": {"$sum": "$amount"}, "com": {"$sum": "$commission_earned"}}},
+    ]).to_list(500)}
+    cl = {r["_id"]: r for r in await db.eod_closings.aggregate([
+        {"$match": {"closed_by_staff_id": {"$in": ids}, "closing_date": {"$gte": first.isoformat(), "$lt": nxt.isoformat()}}},
+        {"$group": {"_id": "$closed_by_staff_id", "n": {"$sum": 1},
+                    "short": {"$sum": {"$cond": [{"$lt": ["$discrepancy_shortage", 0]}, {"$multiply": ["$discrepancy_shortage", -1]}, 0]}},
+                    "sd": {"$sum": {"$cond": [{"$lt": ["$discrepancy_shortage", 0]}, 1, 0]}}}},
+    ]).to_list(500)}
+    rows = []
+    for a in staff:
+        t, c = tx.get(a["id"], {}), cl.get(a["id"], {})
+        if not a.get("active") and not t and not c:
+            continue
+        rows.append(StaffPerf(staff_id=a["id"], name=a["name"], kiosk_id=a["kiosk_id"], business_name=names[a["kiosk_id"]],
+                              active=bool(a.get("active")), tx_count=t.get("c", 0), volume=t.get("v", 0),
+                              commission=t.get("com", 0), closings=c.get("n", 0), shortage_total=c.get("short", 0),
+                              shortage_days=c.get("sd", 0)))
+    rows.sort(key=lambda r: (r.commission, r.tx_count), reverse=True)
+    return StaffPerformance(month=m, staff=rows)

@@ -1,0 +1,8 @@
+crons:
+  - name: owner-daily-email
+    description: "Every 15 min, emails each owner the all-kiosk evening summary once their chosen time has passed"
+    cron: "*/15 * * * *"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/daily-email"
+    method: POST
+    enabled: true

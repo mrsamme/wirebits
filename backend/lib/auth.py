@@ -85,6 +85,7 @@ async def session_profile(request: Request) -> Profile:
     if not p:
         raise HTTPException(status_code=401, detail="Account not found")
     request.state.actor = p.operator_name
+    request.state.staff_id = None
     staff_id = payload.get("staff")
     if staff_id:
         a = await db.attendants.find_one({"id": staff_id, "kiosk_id": p.id, "active": True})
@@ -94,6 +95,7 @@ async def session_profile(request: Request) -> Profile:
         if path.startswith(STAFF_BLOCKED_PREFIXES) or (method != "GET" and path in STAFF_BLOCKED_WRITES):
             raise HTTPException(status_code=403, detail="Attendants cannot change this — ask the owner")
         request.state.actor = a["name"]
+        request.state.staff_id = a["id"]
         p = p.model_copy(update={"staff_name": a["name"]})
     return p
 

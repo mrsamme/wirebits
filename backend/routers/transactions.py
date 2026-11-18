@@ -62,6 +62,7 @@ async def create_transaction(body: TransactionCreate, request: Request, profile:
         reference_code=body.reference_code.strip() or f"KF-{secrets.token_hex(4).upper()}",
         account_number=body.account_number.strip(), bill_plan=body.bill_plan.strip(), note=body.note.strip(),
         recorded_by=getattr(request.state, "actor", "") or "",
+        recorded_by_staff_id=getattr(request.state, "staff_id", None),
     )
     await db.transactions.insert_one(tx.model_dump())
     ts = now_utc()

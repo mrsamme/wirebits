@@ -60,3 +60,11 @@ Email + password (pbkdf2), JWT in httpOnly cookie `kf_session` (secure, lax, 7 d
 
 ## Seed (python backend/seed.py, idempotent)
 demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transactions over the past ~4 days, floats cash 412 500 / MTN 685 000 / Orange 298 000 (total 1 395 500), yesterday's closing (shortage −500).
+
+## Attendant performance (/kiosks)
+- transactions.recorded_by_staff_id and eod_closings.closed_by / closed_by_staff_id are set from the session (request.state.staff_id). GET /api/owner/staff-performance?month= → per attendant of linked kiosks: tx_count, volume, commission, closings, shortage_total, shortage_days (removed attendants shown only if they have activity). Owner only (attendants 403).
+
+## Evening email (Emergent managed Resend, lib/email.py)
+- profile.daily_email {enabled, time "HH:MM" 15-min steps Douala, lang fr|en, last_sent_date, last_manual_at}. GET/PUT /api/owner/daily-email; POST /api/owner/daily-email/send-now (to the owner's own email, 1/min → 429).
+- Cron .emergent/crons.yml `owner-daily-email` every 15 min → POST /api/cron/daily-email (Bearer WEBHOOK_CRON_SECRET, 401 otherwise; idempotent by X-Webhook-Id in cron_runs; work in background). Sends to each enabled owner with linked kiosks once per local day after their chosen time (atomic claim on last_sent_date, reverted on failure).
+- Env: EMERGENT_EMAIL_KEY, EMAIL_FROM_NAME=Wirebits, WEBHOOK_CRON_SECRET.

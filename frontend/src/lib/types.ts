@@ -96,6 +96,7 @@ export interface Transaction {
   bill_plan: string;
   note: string;
   recorded_by: string;
+  recorded_by_staff_id: string | null;
   created_at: string;
 }
 
@@ -207,6 +208,8 @@ export interface EodClosing {
   status: "balanced" | "surplus" | "shortage";
   notes: string;
   cash_breakdown: Record<string, number>;
+  closed_by: string;
+  closed_by_staff_id: string | null;
   created_at: string;
 }
 
@@ -317,4 +320,39 @@ export interface KioskRank {
 export interface KioskComparison {
   month: string;
   kiosks: KioskRank[];
+}
+
+export interface StaffPerf {
+  staff_id: string;
+  name: string;
+  kiosk_id: string;
+  business_name: string;
+  active: boolean;
+  tx_count: number;
+  volume: number;
+  commission: number;
+  closings: number;
+  shortage_total: number;
+  shortage_days: number;
+}
+
+export interface StaffPerformance {
+  month: string;
+  staff: StaffPerf[];
+}
+
+export interface DailyEmailIn {
+  enabled: boolean;
+  time: string;
+  lang: "fr" | "en";
+}
+
+export interface DailyEmailSettings extends DailyEmailIn {
+  email: string;
+  last_sent_date: string | null;
+}
+
+export interface EmailSent {
+  ok: boolean;
+  sent_to: string;
 }

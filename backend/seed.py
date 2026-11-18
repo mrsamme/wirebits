@@ -123,6 +123,14 @@ async def seed_owner(demo_pid: str):
         {"id": "staff-0001", "kiosk_id": demo_pid, "name": "Brice", "pin_hash": hash_password("1234"), "active": True, "created_at": now},
         {"id": "staff-0002", "kiosk_id": demo_pid, "name": "Aïcha", "pin_hash": hash_password("5678"), "active": True, "created_at": now},
     ])
+    # Attribute demo history to attendants so the performance table has data.
+    demo_tx = await db.transactions.find({"profile_id": demo_pid}, {"_id": 0, "id": 1}).sort("created_at", 1).to_list(100)
+    for i, t in enumerate(demo_tx):
+        who = [("staff-0001", "Brice"), ("staff-0002", "Aïcha"), (None, None)][i % 3]
+        if who[0]:
+            await db.transactions.update_one({"id": t["id"]}, {"$set": {"recorded_by_staff_id": who[0], "recorded_by": who[1]}})
+    await db.eod_closings.update_many({"profile_id": demo_pid}, {"$set": {"closed_by_staff_id": "staff-0001", "closed_by": "Brice"}})
+    await db.profiles.update_one({"id": "owner-0001"}, {"$set": {"daily_email": {"enabled": False, "time": "20:00", "lang": "fr"}}})
     await db.staff_login_attempts.delete_many({})
     print(f"Seeded owner {OWNER_EMAIL} linked to 2 kiosks")
 

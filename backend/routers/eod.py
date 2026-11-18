@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 
 from lib.auth import current_profile
@@ -47,7 +47,7 @@ async def preview(profile: Profile = Depends(current_profile)):
 
 
 @router.post("/eod", response_model=EodClosing)
-async def close_day(body: EodCreate, profile: Profile = Depends(current_profile)):
+async def close_day(body: EodCreate, request: Request, profile: Profile = Depends(current_profile)):
     day = today_iso()
     cash_in, cash_out, _, _ = await day_flows(profile.id, day)
     expected = body.opening_cash + cash_in - cash_out
@@ -60,6 +60,7 @@ async def close_day(body: EodCreate, profile: Profile = Depends(current_profile)
         cash_withdrawals_out=cash_out, expected_closing_cash=expected, actual_counted_cash=body.actual_counted_cash,
         discrepancy_shortage=diff, status="balanced" if diff == 0 else ("surplus" if diff > 0 else "shortage"),
         notes=body.notes.strip(), cash_breakdown=breakdown,
+        closed_by=getattr(request.state, "actor", "") or "", closed_by_staff_id=getattr(request.state, "staff_id", None),
     )
     try:
         await db.eod_closings.insert_one(closing.model_dump())
