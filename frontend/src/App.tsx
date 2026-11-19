@@ -11,6 +11,7 @@ import Settings from "@/pages/Settings";
 import Reports from "@/pages/Reports";
 import Kiosks from "@/pages/Kiosks";
 import StaffLogin from "@/pages/StaffLogin";
+import AutoImport from "@/pages/AutoImport";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/kiosks" element={<Kiosks />} />
+        <Route path="/auto-import" element={<AutoImport />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import io
 import re
@@ -29,16 +30,23 @@ async def month_count(profile_id: str) -> int:
 
 @router.post("/transactions", response_model=Transaction)
 async def create_transaction(body: TransactionCreate, request: Request, profile: Profile = Depends(current_profile)):
+    if profile.subscription_status == "free" and await month_count(profile.id) >= FREE_MONTHLY_LIMIT:
+        raise HTTPException(status_code=403, detail="FREE_LIMIT_REACHED")
+    return await record_transaction(profile.id, body, actor=getattr(request.state, "actor", "") or "",
+                                    staff_id=getattr(request.state, "staff_id", None))
+
+
+async def record_transaction(profile_id: str, body: TransactionCreate, *, actor: str, staff_id: Optional[str] = None,
+                             source: str = "manual", created_at: Optional[datetime] = None) -> Transaction:
+    """Validate, price, store a transaction and move the floats. Manual entries can't push a balance below zero;
+    auto-imported ones (SMS/API) already happened at the operator, so they always apply."""
     if body.transaction_type == "Bill_Pay" and body.provider == "None":
         raise HTTPException(status_code=422, detail="Select a bill provider (ENEO, Camwater, Canal+)")
     provider = body.provider if body.transaction_type == "Bill_Pay" else "None"
     if body.transaction_type == "Bill_Pay" and not body.account_number.strip():
         raise HTTPException(status_code=422, detail="Meter number / card ID is required for bill payments")
 
-    if profile.subscription_status == "free" and await month_count(profile.id) >= FREE_MONTHLY_LIMIT:
-        raise HTTPException(status_code=403, detail="FREE_LIMIT_REACHED")
-
-    rules, _ = await get_rules(profile.id)
+    rules, _ = await get_rules(profile_id)
     fee_q, com_q = quote(rules, body.transaction_type, body.network, provider, body.amount)
     fee = body.fee_charged if body.fee_charged is not None else fee_q
     com = body.commission_earned if body.commission_earned is not None else com_q
@@ -47,31 +55,34 @@ async def create_transaction(body: TransactionCreate, request: Request, profile:
     if body.network in FLOAT_FOR_NETWORK:
         deltas[FLOAT_FOR_NETWORK[body.network]] = float_delta(body.transaction_type, body.amount)
 
-    floats = {f["float_type"]: f for f in await db.floats.find({"profile_id": profile.id}).to_list(10)}
-    for ftype, d in deltas.items():
-        bal = floats.get(ftype, {}).get("current_balance", 0)
-        if bal + d < 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Insufficient {FLOAT_LABEL[ftype]}: balance {bal} FCFA, needs {-d} FCFA",
-            )
+    if source == "manual":
+        floats = {f["float_type"]: f for f in await db.floats.find({"profile_id": profile_id}).to_list(10)}
+        for ftype, d in deltas.items():
+            bal = floats.get(ftype, {}).get("current_balance", 0)
+            if bal + d < 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Insufficient {FLOAT_LABEL[ftype]}: balance {bal} FCFA, needs {-d} FCFA",
+                )
 
     tx = Transaction(
-        profile_id=profile.id, network=body.network, transaction_type=body.transaction_type, provider=provider,
+        profile_id=profile_id, network=body.network, transaction_type=body.transaction_type, provider=provider,
         amount=body.amount, fee_charged=fee, commission_earned=com, customer_phone=body.customer_phone.strip(),
         reference_code=body.reference_code.strip() or f"KF-{secrets.token_hex(4).upper()}",
         account_number=body.account_number.strip(), bill_plan=body.bill_plan.strip(), note=body.note.strip(),
-        recorded_by=getattr(request.state, "actor", "") or "",
-        recorded_by_staff_id=getattr(request.state, "staff_id", None),
+        recorded_by=actor, recorded_by_staff_id=staff_id, source=source,
+        **({"created_at": created_at} if created_at else {}),
     )
     await db.transactions.insert_one(tx.model_dump())
     ts = now_utc()
     for ftype, d in deltas.items():
         await db.floats.update_one(
-            {"profile_id": profile.id, "float_type": ftype},
+            {"profile_id": profile_id, "float_type": ftype},
             {"$inc": {"current_balance": d}, "$set": {"last_updated": ts}},
             upsert=True,
         )
+    from routers.alerts import check_low_floats  # local import avoids a router import cycle
+    asyncio.create_task(check_low_floats(profile_id))
     return tx
 
 

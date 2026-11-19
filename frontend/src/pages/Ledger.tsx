@@ -121,6 +121,7 @@ export default function Ledger() {
                     <TableCell>
                       <div className="flex items-center gap-1.5 whitespace-nowrap text-sm">
                         <NetworkBadge network={tx.network} /> {t(tx.transaction_type)} <ProviderBadge provider={tx.provider} />
+                        {tx.source !== "manual" && <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-primary" data-testid={`ledger-source-${tx.id}`}>{t(tx.source === "sms" ? "src_sms" : "src_api")}</span>}
                       </div>
                     </TableCell>
                     <TableCell className="font-mono text-xs">

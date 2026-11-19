@@ -30,6 +30,7 @@ T = {
            "short_t": "Manquant de caisse", "short_m": "a clôturé la journée avec un manquant de",
            "exp": "Attendu", "counted": "Compté", "by": "Clôturé par",
            "week_t": "Bilan de la semaine", "kr": "Classement des kiosques", "sr": "Classement des employés",
+           "low_t": "Solde bas", "low_m": "est passé sous votre seuil d'alerte", "bal": "Solde actuel", "lvl": "Seuil",
            "net": "Bénéfice net", "shorts": "Manquants", "nostaff": "Aucune activité d'employé cette semaine."},
     "en": {"title": "Evening summary", "com": "Today's commissions", "cap": "Total capital", "ops": "operations",
            "closed": "Closed", "notclosed": "Not closed yet", "diff": "discrepancy", "low": "Low balance",
@@ -40,6 +41,7 @@ T = {
            "short_t": "Cash shortage", "short_m": "closed the day with a shortage of",
            "exp": "Expected", "counted": "Counted", "by": "Closed by",
            "week_t": "Weekly digest", "kr": "Kiosk ranking", "sr": "Attendant ranking",
+           "low_t": "Low balance", "low_m": "dropped below your alert level", "bal": "Current balance", "lvl": "Alert level",
            "net": "Net profit", "shorts": "Shortages", "nostaff": "No attendant activity this week."},
 }
 
@@ -167,6 +169,12 @@ async def send_weekly_digests() -> int:
     return sent
 
 
+async def alert_recipients(kiosk_id: str) -> list[dict]:
+    """Linked owners of a kiosk; a kiosk with no owner is its own owner."""
+    ids = [lk["owner_id"] async for lk in db.owner_links.find({"kiosk_id": kiosk_id}, {"_id": 0})] or [kiosk_id]
+    return await db.profiles.find({"id": {"$in": ids}}, {"_id": 0}).to_list(50)
+
+
 async def send_shortage_alert(kiosk_id: str, closing_id: str) -> None:
     """Email every owner linked to this kiosk right after a closing with a cash shortage."""
     try:
@@ -174,10 +182,7 @@ async def send_shortage_alert(kiosk_id: str, closing_id: str) -> None:
         k = await db.profiles.find_one({"id": kiosk_id}, {"_id": 0, "business_name": 1})
         if not c or not k or c["discrepancy_shortage"] >= 0:
             return
-        async for link in db.owner_links.find({"kiosk_id": kiosk_id}, {"_id": 0}):
-            doc = await db.profiles.find_one({"id": link["owner_id"]}, {"_id": 0})
-            if not doc:
-                continue
+        for doc in await alert_recipients(kiosk_id):
             tr = T[_settings(doc).lang]
             amt = _fcfa(-c["discrepancy_shortage"])
             body = (f'<tr><td style="padding:14px 16px;font-size:15px;color:#1B2631"><b>{escape(k["business_name"])}</b> '

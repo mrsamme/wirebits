@@ -74,3 +74,11 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - POST /api/eod with discrepancy < 0 → background send_shortage_alert emails EVERY linked owner immediately (any amount; expected, counted, closed_by, notes). Always on.
 - Weekly digest: cron `owner-weekly-digest` "0 8 * * 1" Africa/Douala → POST /api/cron/weekly-digest (same Bearer/idempotency contract). Sent to owners with the evening email enabled, covering last Monday–Sunday: kiosk ranking (net profit, commissions, shortages) + attendant ranking. Once per week via daily_email.last_weekly claim.
 - Helpers in routers/owner.py: staff_stats(owner, first, nxt), kiosk_stats(owner, first, nxt).
+
+## Automatic import (/auto-import) — routers/ingest.py, lib/sms_parser.py
+- Two ways in, both keyed by a per-kiosk secret profile.ingest_token (token = only credential, maps to exactly one kiosk):
+  1. SMS forwarding: POST /api/ingest/sms/{token} (JSON or form; text|message|body…, from|sender…). Android SMS-forwarder app on the kiosk phone. Parser reads network, Deposit/Withdrawal/Airtime, amount, transaction id (fallback SMS-<hash>), customer phone, commission (else vendor rates).
+  2. Operator API: normalized POST /api/ingest/api/{token} (ApiTxIn). Direct /api/webhooks/mtn-momo|orange-money return 503 until keys exist. Needed: MTN_MOMO_SUBSCRIPTION_KEY, MTN_MOMO_API_USER, MTN_MOMO_API_KEY, MTN_MOMO_TARGET_ENV + MTN Cameroon partner approval; ORANGE_CLIENT_ID, ORANGE_CLIENT_SECRET, ORANGE_MERCHANT_KEY + Orange Cameroon approval.
+- Dedup by reference_code per kiosk; every message logged in sms_inbox (imported|duplicate|ignored). transactions.source = manual|sms|api (badge in ledger). Auto imports skip the free-plan limit and the no-negative-balance check (they already happened); same float effects as manual (withdrawal: cash −, float +; deposit: cash +, float −).
+- GET /api/ingest (settings + inbox + operator status), POST /api/ingest/token rotate (attendants 403), POST /api/ingest/test-sms preview (nothing saved).
+- Low-balance email (routers/alerts.py): after any transaction, a float crossing below its alert level emails linked owners once (re-armed when back above). Owner-less kiosks receive their own shortage/low alerts.

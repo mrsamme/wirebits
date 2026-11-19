@@ -69,6 +69,7 @@ export default function FloatManager() {
           <Money value={total} className="text-lg" testId="float-total" />
         </div>
       </PageHeader>
+      <p className="-mt-2 mb-4 rounded-lg bg-primary/10 px-4 py-2 text-sm text-foreground" data-testid="float-auto-hint">{t("cashOnlyHint")}</p>
 
       <div className="grid gap-4 md:grid-cols-3">
         {list.map((f) => (

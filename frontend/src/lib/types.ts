@@ -97,6 +97,7 @@ export interface Transaction {
   note: string;
   recorded_by: string;
   recorded_by_staff_id: string | null;
+  source: "manual" | "sms" | "api";
   created_at: string;
 }
 
@@ -355,4 +356,54 @@ export interface DailyEmailSettings extends DailyEmailIn {
 export interface EmailSent {
   ok: boolean;
   sent_to: string;
+}
+
+export interface SmsIn {
+  text: string;
+  sender: string;
+}
+
+export interface ParsedSms {
+  network: "MTN" | "Orange";
+  transaction_type: "Deposit" | "Withdrawal" | "Airtime";
+  amount: number;
+  reference_code: string;
+  customer_phone: string;
+  commission_earned: number | null;
+}
+
+export interface SmsPreview {
+  ok: boolean;
+  reason: string;
+  parsed: ParsedSms | null;
+}
+
+export interface InboxItem {
+  id: string;
+  source: "sms" | "api";
+  sender: string;
+  text: string;
+  status: "imported" | "duplicate" | "ignored" | "error";
+  reason: string;
+  transaction_id: string | null;
+  amount: number | null;
+  transaction_type: string | null;
+  network: string | null;
+  received_at: string;
+}
+
+export interface OperatorStatus {
+  network: "MTN" | "Orange";
+  connected: boolean;
+  missing_keys: string[];
+  approval: string;
+}
+
+export interface IngestSettings {
+  token: string;
+  sms_path: string;
+  api_path: string;
+  operators: OperatorStatus[];
+  inbox: InboxItem[];
+  imported_today: number;
 }

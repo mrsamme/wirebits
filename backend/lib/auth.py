@@ -24,7 +24,7 @@ ACT_HEADER = "x-kiosk-id"
 ACT_ALLOWED_WRITES = {("POST", "/api/transactions")}
 # Attendants (PIN login) run daily operations only: no owner tools, billing, rates, alerts or profile edits.
 STAFF_BLOCKED_PREFIXES = ("/api/owner", "/api/subscription")
-STAFF_BLOCKED_WRITES = {"/api/rates", "/api/floats/alerts", "/api/profile"}
+STAFF_BLOCKED_WRITES = {"/api/rates", "/api/floats/alerts", "/api/profile", "/api/ingest/token"}
 _ALGO = "HS256"
 
 

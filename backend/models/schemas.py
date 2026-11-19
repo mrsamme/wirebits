@@ -125,6 +125,7 @@ class Transaction(BaseModel):
     note: str = ""
     recorded_by: str = ""
     recorded_by_staff_id: Optional[str] = None
+    source: Literal["manual", "sms", "api"] = "manual"
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -394,3 +395,70 @@ class DailyEmailSettings(DailyEmailIn):
 class EmailSent(BaseModel):
     ok: bool = True
     sent_to: str
+
+
+class SmsIn(BaseModel):
+    text: str = Field(min_length=5, max_length=1000)
+    sender: str = Field(default="", max_length=60)
+
+
+class ApiTxIn(BaseModel):
+    """Normalized operator feed: what an MTN/Orange adapter (or an aggregator) posts for one transaction."""
+    network: Literal["MTN", "Orange"]
+    transaction_type: Literal["Deposit", "Withdrawal", "Airtime", "Data"]
+    amount: int = Field(gt=0, le=50_000_000)
+    reference_code: str = Field(min_length=3, max_length=40)
+    customer_phone: str = Field(default="", max_length=20)
+    commission_earned: Optional[int] = Field(default=None, ge=0, le=5_000_000)
+    occurred_at: Optional[datetime] = None
+
+
+class ParsedSms(BaseModel):
+    network: Literal["MTN", "Orange"]
+    transaction_type: Literal["Deposit", "Withdrawal", "Airtime"]
+    amount: int
+    reference_code: str
+    customer_phone: str = ""
+    commission_earned: Optional[int] = None
+
+
+class SmsPreview(BaseModel):
+    ok: bool
+    reason: str = ""
+    parsed: Optional[ParsedSms] = None
+
+
+class InboxItem(BaseModel):
+    id: str
+    source: Literal["sms", "api"]
+    sender: str = ""
+    text: str = ""
+    status: Literal["imported", "duplicate", "ignored", "error"]
+    reason: str = ""
+    transaction_id: Optional[str] = None
+    amount: Optional[int] = None
+    transaction_type: Optional[str] = None
+    network: Optional[str] = None
+    received_at: datetime
+
+
+class OperatorStatus(BaseModel):
+    network: Literal["MTN", "Orange"]
+    connected: bool
+    missing_keys: list[str]
+    approval: str
+
+
+class IngestSettings(BaseModel):
+    token: str
+    sms_path: str
+    api_path: str
+    operators: list[OperatorStatus]
+    inbox: list[InboxItem]
+    imported_today: int
+
+
+class IngestResult(BaseModel):
+    status: Literal["imported", "duplicate", "ignored", "error"]
+    reason: str = ""
+    transaction_id: Optional[str] = None
