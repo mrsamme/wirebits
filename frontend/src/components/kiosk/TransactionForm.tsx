@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateTransaction, useRates } from "@/lib/hooks";
+import { useCreateTransaction } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
-import { quoteLocal, toInt, fcfa } from "@/lib/format";
+import { toInt, fcfa } from "@/lib/format";
 import type { Network, Transaction, TxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SimpleSelect } from "./ui";
@@ -41,24 +41,17 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
   initialType?: TxType; onDone?: (tx: Transaction) => void; testPrefix?: string;
 }) {
   const { t } = useI18n();
-  const { data: rates } = useRates();
-  const rules = rates?.rules;
   const [network, setNetwork] = useState<Network>("MTN");
   const [type, setType] = useState<TxType>(initialType === "Bill_Pay" ? "Deposit" : initialType);
   const [amount, setAmount] = useState("");
-  const [fee, setFee] = useState<string | null>(null);
-  const [com, setCom] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
 
   const amt = toInt(amount);
-  const q = useMemo(() => quoteLocal(rules, type, network, "None", amt), [rules, type, network, amt]);
-  const feeVal = fee === null ? q.fee : toInt(fee);
-  const comVal = com === null ? q.commission : toInt(com);
 
   const reset = () => {
-    setAmount(""); setFee(null); setCom(null); setPhone(""); setRef(""); setNote("");
+    setAmount(""); setPhone(""); setRef(""); setNote("");
   };
   const mut = useCreateTransaction((tx) => { reset(); onDone?.(tx); });
 
@@ -66,7 +59,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
     e.preventDefault();
     if (!amt) return;
     mut.mutate({
-      network, transaction_type: type, provider: "None", amount: amt, fee_charged: feeVal, commission_earned: comVal,
+      network, transaction_type: type, provider: "None", amount: amt, fee_charged: null, commission_earned: null,
       customer_phone: phone, reference_code: ref, account_number: "", bill_plan: "", note,
     });
   };
@@ -78,7 +71,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
     <form onSubmit={submit} className="space-y-4" data-testid={`${testPrefix}`}>
       <div className="space-y-1.5">
         <Label>{t("network")}</Label>
-        <NetworkPicker value={network} onChange={(n) => { setNetwork(n); setFee(null); setCom(null); }} testPrefix={testPrefix} />
+        <NetworkPicker value={network} onChange={setNetwork} testPrefix={testPrefix} />
       </div>
       <div className="space-y-1.5">
         <Label>{t("type")}</Label>
@@ -88,7 +81,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
               key={ty}
               type="button"
               data-testid={`${testPrefix}-type-${ty.toLowerCase()}`}
-              onClick={() => { setType(ty); setFee(null); setCom(null); }}
+              onClick={() => setType(ty)}
               className={cn(
                 "h-9 rounded-md border px-2 text-xs font-semibold transition-[background-color,border-color] duration-150",
                 type === ty ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:border-foreground/30",
@@ -112,16 +105,7 @@ export default function TransactionForm({ initialType = "Deposit", onDone, testP
           required
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="flex items-center justify-between">{t("fee")}{fee === null && <span className="text-[10px] text-primary">{t("autoCalc")}</span>}</Label>
-          <Input data-testid={`${testPrefix}-fee-input`} inputMode="numeric" className="font-mono" value={String(feeVal)} onChange={(e) => setFee(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="flex items-center justify-between">{t("commission")}{com === null && <span className="text-[10px] text-primary">{t("autoCalc")}</span>}</Label>
-          <Input data-testid={`${testPrefix}-commission-input`} inputMode="numeric" className="font-mono text-cash" value={String(comVal)} onChange={(e) => setCom(e.target.value)} />
-        </div>
-      </div>
+      <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" data-testid={`${testPrefix}-commission-note`}>{t("operatorSetsCommission")}</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label>{t("customerPhone")}</Label>

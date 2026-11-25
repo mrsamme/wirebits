@@ -168,7 +168,7 @@ export interface RebalanceIn {
 export interface FloatMovement {
   id: string;
   profile_id: string;
-  kind: "adjust" | "rebalance";
+  kind: "adjust" | "rebalance" | "sync";
   from_type: FloatType | null;
   to_type: FloatType | null;
   amount: number;
@@ -186,6 +186,7 @@ export interface EodPreview {
   commission_total: number;
   current_drawer_cash: number;
   already_closed: boolean;
+  sms_gaps: SmsGap[];
 }
 
 export interface EodCreate {
@@ -211,6 +212,7 @@ export interface EodClosing {
   cash_breakdown: Record<string, number>;
   closed_by: string;
   closed_by_staff_id: string | null;
+  sms_gap_count: number;
   created_at: string;
 }
 
@@ -370,6 +372,7 @@ export interface ParsedSms {
   reference_code: string;
   customer_phone: string;
   commission_earned: number | null;
+  new_balance: number | null;
 }
 
 export interface SmsPreview {
@@ -389,6 +392,7 @@ export interface InboxItem {
   amount: number | null;
   transaction_type: string | null;
   network: string | null;
+  gap: number | null;
   received_at: string;
 }
 
@@ -406,4 +410,14 @@ export interface IngestSettings {
   operators: OperatorStatus[];
   inbox: InboxItem[];
   imported_today: number;
+}
+
+export interface SmsGap {
+  id: string;
+  network: "MTN" | "Orange";
+  expected: number;
+  reported: number;
+  diff: number;
+  reference_code: string;
+  created_at: string;
 }

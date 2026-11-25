@@ -57,7 +57,7 @@ async def main():
                 account_number=(f"0{rnd.randint(10**9, 10**10 - 1)}" if prov == "ENEO" else
                                 f"CW{rnd.randint(100000, 999999)}" if prov == "Camwater" else
                                 f"{rnd.randint(10**13, 10**14 - 1)}" if prov == "Canal+" else ""),
-                bill_plan={"ENEO": "Prepaid", "Camwater": "Postpaid", "Canal+": "Access"}.get(prov, ""),
+                bill_plan={"ENEO": "Prepaid", "Camwater": "Postpaid", "Canal+": "Access"}.get(prov, ""), source="sms",
                 created_at=now - timedelta(hours=hours, minutes=rnd.randint(0, 59)),
             ).model_dump())
             i += 1
@@ -111,7 +111,7 @@ async def seed_owner(demo_pid: str):
         fee, com = quote(DEFAULT_RULES, typ, net, "None", amt)
         await db.transactions.insert_one(Transaction(
             profile_id="kiosk-0002", network=net, transaction_type=typ, provider="None", amount=amt, fee_charged=fee,
-            commission_earned=com, customer_phone=f"+237 6{i}0000000", reference_code=f"SEED-K2-{i}",
+            commission_earned=com, customer_phone=f"+237 6{i}0000000", reference_code=f"SEED-K2-{i}", source="sms",
             created_at=now - timedelta(hours=i + 1)).model_dump())
     await db.owner_links.insert_many([
         {"owner_id": "owner-0001", "kiosk_id": demo_pid, "created_at": now},

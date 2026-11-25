@@ -82,3 +82,10 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - Dedup by reference_code per kiosk; every message logged in sms_inbox (imported|duplicate|ignored). transactions.source = manual|sms|api (badge in ledger). Auto imports skip the free-plan limit and the no-negative-balance check (they already happened); same float effects as manual (withdrawal: cash −, float +; deposit: cash +, float −).
 - GET /api/ingest (settings + inbox + operator status), POST /api/ingest/token rotate (attendants 403), POST /api/ingest/test-sms preview (nothing saved).
 - Low-balance email (routers/alerts.py): after any transaction, a float crossing below its alert level emails linked owners once (re-armed when back above). Owner-less kiosks receive their own shortage/low alerts.
+- Balance sync: parser reads "Nouveau solde / New balance". After an imported SMS, the network e-float is set to the operator balance; if Wirebits' balance differed, a float_movements kind="sync" row + an sms_gaps row {network, expected, reported, diff, reference_code, closing_date} are written and inbox item gets `gap`.
+- Missed-SMS check uses this balance chain (not transaction-ID jumps: MTN/Orange IDs are network-wide, so gaps are normal). GET /api/eod/preview returns sms_gaps for today (red banner in the closing wizard); closings store sms_gap_count.
+
+## Commission policy (supersedes earlier rate-settings sections)
+- Wirebits only reports activity. Commissions/fees are set by MTN, Orange and bill providers (ENEO, Camwater, Canal+).
+- Editable rates page and /api/rates removed. record_transaction: manual entries always store fee=0, commission=0 (client values ignored); SMS/API store only the operator-reported figures (missing → 0, no estimate).
+- Manual form and bill form no longer show fee/commission inputs; bill total to collect = amount. Demo seed transactions are source="sms" (operator-reported).

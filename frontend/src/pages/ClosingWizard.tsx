@@ -158,6 +158,20 @@ export default function ClosingWizard() {
             ))}
           </ol>
 
+          {p && p.sms_gaps.length > 0 && (
+            <Card className="border-destructive/40 bg-destructive/5 p-4 lg:order-first lg:col-span-2" data-testid="eod-sms-gaps">
+              <div className="flex items-center gap-2 font-semibold text-destructive"><AlertTriangle className="size-4" />{t("gapTitle")} ({p.sms_gaps.length})</div>
+              <p className="mt-1 text-sm text-muted-foreground">{t("gapSub")}</p>
+              <ul className="mt-2 space-y-1 text-sm">
+                {p.sms_gaps.map((g) => (
+                  <li key={g.id} className="font-mono text-xs" data-testid={`eod-sms-gap-${g.id}`}>
+                    {g.network} · {g.reference_code} · <b className="text-destructive">{g.diff > 0 ? "+" : ""}{fcfa(g.diff)}</b> ({t("gapLine").replace("{e}", fcfa(g.expected)).replace("{r}", fcfa(g.reported))})
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           <Card className="p-6" data-testid={`eod-panel-${step + 1}`}>
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("step")} {step + 1} / 5</div>
             <h2 className="mt-1 text-2xl font-semibold">{t(STEPS[step])}</h2>

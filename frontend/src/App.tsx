@@ -7,7 +7,6 @@ import BillPay from "@/pages/BillPay";
 import FloatManager from "@/pages/FloatManager";
 import ClosingWizard from "@/pages/ClosingWizard";
 import Subscription from "@/pages/Subscription";
-import Settings from "@/pages/Settings";
 import Reports from "@/pages/Reports";
 import Kiosks from "@/pages/Kiosks";
 import StaffLogin from "@/pages/StaffLogin";
@@ -27,7 +26,6 @@ export default function App() {
         <Route path="/float" element={<FloatManager />} />
         <Route path="/closing" element={<ClosingWizard />} />
         <Route path="/subscription" element={<Subscription />} />
-        <Route path="/settings" element={<Settings />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/kiosks" element={<Kiosks />} />
         <Route path="/auto-import" element={<AutoImport />} />

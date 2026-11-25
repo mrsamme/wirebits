@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Droplets, Lightbulb, Tv } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -6,9 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
-import { useCreateTransaction, useRates } from "@/lib/hooks";
+import { useCreateTransaction } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { fcfa, fmtDateTime, quoteLocal, toInt } from "@/lib/format";
+import { fcfa, fmtDateTime, toInt } from "@/lib/format";
 import type { Network, Provider, Transaction, TransactionList } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NetworkPicker } from "@/components/kiosk/TransactionForm";
@@ -24,8 +24,6 @@ const PROVIDERS: { id: BillProvider; name: string; desc: string; icon: typeof Tv
 
 export default function BillPay() {
   const { t, lang } = useI18n();
-  const { data: rates } = useRates();
-  const rules = rates?.rules;
   const [provider, setProvider] = useState<BillProvider>("ENEO");
   const conf = PROVIDERS.find((p) => p.id === provider)!;
   const [plan, setPlan] = useState("Prepaid");
@@ -38,7 +36,6 @@ export default function BillPay() {
   const [receipt, setReceipt] = useState<Transaction | null>(null);
 
   const amt = toInt(amount);
-  const q = useMemo(() => quoteLocal(rules, "Bill_Pay", network, provider, amt), [rules, network, provider, amt]);
 
   const recent = useQuery({
     queryKey: ["transactions", "bills"],
@@ -58,7 +55,7 @@ export default function BillPay() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     mut.mutate({
-      network, transaction_type: "Bill_Pay", provider, amount: amt, fee_charged: q.fee, commission_earned: q.commission,
+      network, transaction_type: "Bill_Pay", provider, amount: amt, fee_charged: null, commission_earned: null,
       customer_phone: phone, reference_code: ref, account_number: account, bill_plan: plan, note: customerName,
     });
   };
@@ -104,8 +101,6 @@ export default function BillPay() {
                 <dt className="text-muted-foreground">{t(conf.accountKey)}</dt><dd data-testid="receipt-account">{receipt.account_number}</dd>
                 <dt className="text-muted-foreground">{t("reference")}</dt><dd data-testid="receipt-reference">{receipt.reference_code}</dd>
                 <dt className="text-muted-foreground">{t("amount")}</dt><dd>{fcfa(receipt.amount)}</dd>
-                <dt className="text-muted-foreground">{t("serviceFee")}</dt><dd>{fcfa(receipt.fee_charged)}</dd>
-                <dt className="text-muted-foreground">{t("commission")}</dt><dd className="text-cash">+{fcfa(receipt.commission_earned)}</dd>
               </dl>
               <Button className="mt-6 w-full" onClick={() => setReceipt(null)} data-testid="bill-new-payment-btn">{t("newPayment")}</Button>
             </Card>
@@ -150,10 +145,9 @@ export default function BillPay() {
                   <Label>{t("opRef")}</Label>
                   <Input data-testid="bill-reference-input" className="font-mono" placeholder={t("refHint")} value={ref} onChange={(e) => setRef(e.target.value)} />
                 </div>
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs" data-testid="bill-summary">
-                  <div><div className="text-muted-foreground">{t("serviceFee")}</div><div className="font-mono font-semibold">{fcfa(q.fee)}</div></div>
-                  <div><div className="text-muted-foreground">{t("commission")}</div><div className="font-mono font-semibold text-cash">+{fcfa(q.commission)}</div></div>
-                  <div><div className="text-muted-foreground">{t("totalToCollect")}</div><div className="font-mono font-bold" data-testid="bill-total-collect">{fcfa(amt + q.fee)}</div></div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs" data-testid="bill-summary">
+                  <span className="text-muted-foreground">{t("providerSetsCommission")}</span>
+                  <span><span className="text-muted-foreground">{t("totalToCollect")} </span><span className="font-mono font-bold" data-testid="bill-total-collect">{fcfa(amt)}</span></span>
                 </div>
                 <Button type="submit" size="lg" className="h-12 w-full text-base font-semibold" disabled={mut.isPending || !amt || !account} data-testid="bill-pay-submit-btn">
                   {mut.isPending ? "…" : t("payNow")}

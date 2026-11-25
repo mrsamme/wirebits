@@ -95,6 +95,7 @@ export default function AutoImport() {
                   <span>{p.network} · {t(p.transaction_type as TKey)}</span>
                   <span className="font-mono font-bold">{fcfa(p.amount)}</span>
                   {p.commission_earned !== null && <span className="font-mono text-cash">+{fcfa(p.commission_earned)}</span>}
+                  {p.new_balance !== null && <span className="font-mono text-xs" data-testid="auto-try-balance">{t("smsBalance")}: {fcfa(p.new_balance)}</span>}
                   <span className="font-mono text-xs text-muted-foreground">{p.reference_code}{p.customer_phone ? ` · ${p.customer_phone}` : ""}</span>
                 </div>
               ) : (
@@ -138,6 +139,9 @@ export default function AutoImport() {
           {(data?.inbox ?? []).map((i) => (
             <div key={i.id} className="flex flex-wrap items-start gap-3 py-3" data-testid={`auto-inbox-row-${i.id}`}>
               <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLE[i.status])} data-testid={`auto-inbox-status-${i.id}`}>{t(`st_${i.status}` as TKey)}</span>
+              {i.gap !== null && i.gap !== undefined && (
+                <span className="shrink-0 rounded-full bg-destructive/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-destructive" data-testid={`auto-inbox-gap-${i.id}`}>{t("gapBadge")} {i.gap > 0 ? "+" : ""}{fcfa(i.gap)}</span>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="text-sm">
                   {i.amount ? <><span className="font-semibold">{i.network} · {t(i.transaction_type as TKey)}</span> <span className="font-mono">{fcfa(i.amount)}</span></> : <span className="text-muted-foreground">{i.reason}</span>}

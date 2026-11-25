@@ -160,7 +160,7 @@ export default function FloatManager() {
             {(moves.isError ? [] : moves.data ?? []).map((m) => (
               <div key={m.id} className="py-3 text-sm" data-testid={`movement-row-${m.id}`}>
                 <div className="flex justify-between gap-2">
-                  <span className="font-medium">{m.kind === "rebalance" ? t("kindRebalance") : t("kindAdjust")}</span>
+                  <span className="font-medium">{m.kind === "rebalance" ? t("kindRebalance") : m.kind === "sync" ? t("kindSync") : t("kindAdjust")}</span>
                   <span className="font-mono font-semibold">{fcfa(m.amount)}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">

@@ -11,11 +11,10 @@ from fastapi.responses import StreamingResponse
 
 from lib.auth import current_profile
 from lib.db import db
-from lib.rates import FLOAT_FOR_NETWORK, cash_delta, float_delta, local_day_bounds, local_month_start, quote
+from lib.rates import FLOAT_FOR_NETWORK, cash_delta, float_delta, local_day_bounds, local_month_start
 from models.schemas import (
     FREE_MONTHLY_LIMIT, Profile, Transaction, TransactionCreate, TransactionList, TxTotals, now_utc,
 )
-from routers.settings import get_rules
 
 router = APIRouter(tags=["transactions"])
 
@@ -46,10 +45,11 @@ async def record_transaction(profile_id: str, body: TransactionCreate, *, actor:
     if body.transaction_type == "Bill_Pay" and not body.account_number.strip():
         raise HTTPException(status_code=422, detail="Meter number / card ID is required for bill payments")
 
-    rules, _ = await get_rules(profile_id)
-    fee_q, com_q = quote(rules, body.transaction_type, body.network, provider, body.amount)
-    fee = body.fee_charged if body.fee_charged is not None else fee_q
-    com = body.commission_earned if body.commission_earned is not None else com_q
+    # Wirebits never computes earnings: commissions and fees are set by MTN, Orange and the bill providers, so only
+    # figures the operator itself reported (SMS/API) are kept. Manual entries record the operation only.
+    reported = source != "manual"
+    fee = (body.fee_charged or 0) if reported else 0
+    com = (body.commission_earned or 0) if reported else 0
 
     deltas: dict[str, int] = {"Physical_Cash": cash_delta(body.transaction_type, body.amount, fee)}
     if body.network in FLOAT_FOR_NETWORK:

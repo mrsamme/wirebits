@@ -5,7 +5,7 @@ from lib.auth import current_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import cash_delta, local_day_bounds
-from models.schemas import DENOMINATIONS, EodClosing, EodCreate, EodPreview, Profile, now_utc
+from models.schemas import DENOMINATIONS, EodClosing, EodCreate, EodPreview, Profile, SmsGap, now_utc
 from routers.floats import get_floats
 
 router = APIRouter(tags=["eod"])
@@ -42,8 +42,13 @@ async def preview(profile: Profile = Depends(current_profile)):
         opening_cash=last["actual_counted_cash"] if last else 0,
         opening_source="last_closing" if last else "none",
         cash_deposits_in=cash_in, cash_withdrawals_out=cash_out, tx_count=count, commission_total=com,
-        current_drawer_cash=drawer, already_closed=closed,
+        current_drawer_cash=drawer, already_closed=closed, sms_gaps=await day_gaps(profile.id, day),
     )
+
+
+async def day_gaps(profile_id: str, day: str) -> list[SmsGap]:
+    docs = await db.sms_gaps.find({"profile_id": profile_id, "closing_date": day}, {"_id": 0}).sort("created_at", 1).to_list(100)
+    return [SmsGap(**d) for d in docs]
 
 
 @router.post("/eod", response_model=EodClosing)
@@ -61,6 +66,7 @@ async def close_day(body: EodCreate, request: Request, background: BackgroundTas
         discrepancy_shortage=diff, status="balanced" if diff == 0 else ("surplus" if diff > 0 else "shortage"),
         notes=body.notes.strip(), cash_breakdown=breakdown,
         closed_by=getattr(request.state, "actor", "") or "", closed_by_staff_id=getattr(request.state, "staff_id", None),
+        sms_gap_count=len(await day_gaps(profile.id, day)),
     )
     try:
         await db.eod_closings.insert_one(closing.model_dump())

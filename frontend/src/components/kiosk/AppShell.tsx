@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, SlidersHorizontal, Store, Wallet, Undo2, ScrollText,
+  ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, Store, Wallet, Undo2, ScrollText,
   Zap,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +27,6 @@ const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/closing", key: "navClosing", icon: CalendarCheck, id: "closing" },
   { to: "/reports", key: "navReport", icon: BarChart3, id: "reports" },
   { to: "/subscription", key: "navPlan", icon: CreditCard, id: "subscription" },
-  { to: "/settings", key: "navSettings", icon: SlidersHorizontal, id: "settings" },
   { to: "/kiosks", key: "navKiosks", icon: Store, id: "kiosks" },
 ];
 // Owners viewing a linked kiosk can only read and record transactions.

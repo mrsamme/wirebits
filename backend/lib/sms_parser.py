@@ -15,6 +15,7 @@ _AMOUNT = r"(\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:FCFA|F
 _ID = re.compile(r"(?:transaction\s*id|id\s*(?:de\s*)?transaction|txn\s*id|trans\.?\s*id|reference|ref|id)\s*[:#.]?\s*([A-Z0-9][A-Z0-9.\-]{5,})", re.I)
 _PHONE = re.compile(r"(?<!\d)(?:\+?237[\s.]?)?(6\d{8})(?!\d)")
 _COMMISSION = re.compile(r"commission[^\d]{0,25}" + _AMOUNT, re.I)
+_BALANCE = re.compile(r"(?:nouveau\s+solde|new\s+balance|solde\s+(?:actuel|disponible)|balance)[^\d]{0,25}" + _AMOUNT, re.I)
 _FEE_WORDS = ("frais", "fee", "commission", "solde", "balance")
 
 WITHDRAWAL = ("retrait", "withdraw", "cash out", "cashout", "cash-out")
@@ -66,6 +67,8 @@ def parse_sms(sender: str, text: str) -> tuple[ParsedSms | None, str]:
     ref = ref_m.group(1).rstrip(".") if ref_m else "SMS-" + hashlib.sha1(text.strip().encode()).hexdigest()[:10].upper()
     phone_m = _PHONE.search(text)
     com_m = _COMMISSION.search(text)
+    bal_m = _BALANCE.search(text)
     return ParsedSms(network=network, transaction_type=tx_type, amount=amount, reference_code=ref[:40],
                      customer_phone=phone_m.group(1) if phone_m else "",
-                     commission_earned=_num(com_m.group(1)) if com_m else None), ""
+                     commission_earned=_num(com_m.group(1)) if com_m else None,
+                     new_balance=_num(bal_m.group(1)) if bal_m else None), ""

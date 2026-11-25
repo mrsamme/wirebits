@@ -197,7 +197,7 @@ class RebalanceIn(BaseModel):
 class FloatMovement(BaseModel):
     id: str = Field(default_factory=new_id)
     profile_id: str
-    kind: Literal["adjust", "rebalance"]
+    kind: Literal["adjust", "rebalance", "sync"]
     from_type: Optional[FloatType] = None
     to_type: Optional[FloatType] = None
     amount: int
@@ -216,6 +216,7 @@ class EodPreview(BaseModel):
     commission_total: int
     current_drawer_cash: int
     already_closed: bool
+    sms_gaps: list["SmsGap"] = Field(default_factory=list)
 
 
 DENOMINATIONS = {
@@ -247,6 +248,7 @@ class EodClosing(BaseModel):
     cash_breakdown: dict[str, int] = Field(default_factory=dict)
     closed_by: str = ""
     closed_by_staff_id: Optional[str] = None
+    sms_gap_count: int = 0
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -420,6 +422,7 @@ class ParsedSms(BaseModel):
     reference_code: str
     customer_phone: str = ""
     commission_earned: Optional[int] = None
+    new_balance: Optional[int] = None
 
 
 class SmsPreview(BaseModel):
@@ -439,6 +442,7 @@ class InboxItem(BaseModel):
     amount: Optional[int] = None
     transaction_type: Optional[str] = None
     network: Optional[str] = None
+    gap: Optional[int] = None
     received_at: datetime
 
 
@@ -462,3 +466,17 @@ class IngestResult(BaseModel):
     status: Literal["imported", "duplicate", "ignored", "error"]
     reason: str = ""
     transaction_id: Optional[str] = None
+
+
+class SmsGap(BaseModel):
+    """Operator-reported float balance didn't match Wirebits' books → an operation was probably not recorded."""
+    id: str = Field(default_factory=new_id)
+    network: Literal["MTN", "Orange"]
+    expected: int
+    reported: int
+    diff: int
+    reference_code: str
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+EodPreview.model_rebuild()

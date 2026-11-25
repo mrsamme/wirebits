@@ -15,8 +15,9 @@ from lib.dates import today_iso
 from lib.db import db
 from lib.rates import local_day_bounds
 from lib.sms_parser import parse_sms
+from lib.rates import FLOAT_FOR_NETWORK
 from models.schemas import (
-    ApiTxIn, IngestResult, IngestSettings, InboxItem, OperatorStatus, Profile, SmsIn, SmsPreview, TransactionCreate,
+    FloatMovement, SmsGap, ApiTxIn, IngestResult, IngestSettings, InboxItem, OperatorStatus, Profile, SmsIn, SmsPreview, TransactionCreate,
     new_id, now_utc,
 )
 from routers.transactions import record_transaction
@@ -57,8 +58,27 @@ async def _kiosk_by_token(token: str) -> dict:
     return k
 
 
+async def _sync_balance(kiosk_id: str, network: str, reported: int, ref: str) -> int | None:
+    """Set the e-float to the operator's 'new balance'. A mismatch means an operation was missed; log it for the closing."""
+    ftype = FLOAT_FOR_NETWORK[network]
+    f = await db.floats.find_one({"profile_id": kiosk_id, "float_type": ftype}, {"_id": 0})
+    expected = (f or {}).get("current_balance", 0)
+    diff = reported - expected
+    if diff == 0:
+        return None
+    await db.floats.update_one({"profile_id": kiosk_id, "float_type": ftype},
+                               {"$set": {"current_balance": reported, "last_updated": now_utc()}}, upsert=True)
+    await db.float_movements.insert_one(FloatMovement(
+        profile_id=kiosk_id, kind="sync", to_type=ftype, amount=reported, note=f"SMS {ref}: {diff:+d} FCFA").model_dump())
+    gap = SmsGap(network=network, expected=expected, reported=reported, diff=diff, reference_code=ref)
+    await db.sms_gaps.insert_one({**gap.model_dump(), "profile_id": kiosk_id, "closing_date": today_iso()})
+    from routers.alerts import check_low_floats  # local import avoids a router import cycle
+    await check_low_floats(kiosk_id)
+    return diff
+
+
 async def _import(kiosk_id: str, body: TransactionCreate, *, source: str, sender: str, text: str,
-                  created_at: datetime | None) -> IngestResult:
+                  created_at: datetime | None, new_balance: int | None = None) -> IngestResult:
     item = {"id": new_id(), "profile_id": kiosk_id, "source": source, "sender": sender[:60], "text": text[:1000],
             "received_at": now_utc(), "amount": body.amount, "transaction_type": body.transaction_type, "network": body.network}
     if await db.transactions.find_one({"profile_id": kiosk_id, "reference_code": body.reference_code}, {"_id": 1}):
@@ -66,6 +86,8 @@ async def _import(kiosk_id: str, body: TransactionCreate, *, source: str, sender
     else:
         tx = await record_transaction(kiosk_id, body, actor="SMS" if source == "sms" else "API", source=source, created_at=created_at)
         item.update(status="imported", transaction_id=tx.id)
+        if new_balance is not None and body.network in FLOAT_FOR_NETWORK:
+            item["gap"] = await _sync_balance(kiosk_id, body.network, new_balance, body.reference_code)
     await db.sms_inbox.insert_one(item)
     return IngestResult(status=item["status"], reason=item.get("reason", ""), transaction_id=item.get("transaction_id"))
 
@@ -100,8 +122,8 @@ async def ingest_sms(token: str, request: Request):
     parsed, reason = parse_sms(sender, text)
     if not parsed:
         return await _log_ignored(k["id"], "sms", sender, text, reason)
-    body = TransactionCreate(**parsed.model_dump(), note="Auto-import SMS")
-    return await _import(k["id"], body, source="sms", sender=sender, text=text, created_at=None)
+    body = TransactionCreate(**parsed.model_dump(exclude={"new_balance"}), note="Auto-import SMS")
+    return await _import(k["id"], body, source="sms", sender=sender, text=text, created_at=None, new_balance=parsed.new_balance)
 
 
 @router.post("/ingest/api/{token}", response_model=IngestResult)
