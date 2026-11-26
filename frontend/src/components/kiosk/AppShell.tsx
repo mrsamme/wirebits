@@ -13,8 +13,9 @@ import { Badge } from "@/components/ui/badge";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { actingKiosk, endSession, setActingKiosk } from "@/lib/session";
-import { ApiError } from "@/lib/api";
-import type { TxType } from "@/lib/types";
+import { ApiError, apiGet } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import type { TxType, UnreadCount } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import TransactionForm from "./TransactionForm";
 import { QuickCtx } from "./quick";
@@ -57,6 +58,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const acting = actingKiosk();
   const me = useMe();
   const limited = acting || me.data?.staff_name;
+  const unread = useQuery({ queryKey: ["support", "unread"], queryFn: () => apiGet<UnreadCount>("/support/unread"), enabled: Boolean(me.data), refetchInterval: 60_000 });
   return (
     <nav className="flex flex-col gap-1">
       {NAV.filter((n) => (!limited || !ACTING_HIDDEN.has(n.id)) && (n.id !== "admin" || me.data?.is_admin)).map((n) => (
@@ -75,6 +77,9 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
         >
           <n.icon className="size-4" />
           {t(n.key)}
+          {n.id === "help" && (unread.data?.count ?? 0) > 0 && (
+            <span className="ml-auto rounded-full bg-destructive px-1.5 font-mono text-[10px] font-bold text-white" data-testid="nav-help-unread-badge">{unread.data?.count}</span>
+          )}
         </NavLink>
       ))}
     </nav>

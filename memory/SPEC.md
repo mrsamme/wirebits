@@ -111,3 +111,14 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - JWT carries "ver"; session_profile rejects tokens whose ver ≠ users.session_ver (missing = 0, so old sessions kept working).
 - Pages: /forgot-password, /reset-password (public); "Change password" under Log out.
 - Production note (Nov 2026): securbits@gmail.com did NOT exist in the production DB (only preview seed). The owner must sign up on the live site; admin access follows ADMIN_EMAILS.
+
+## Two-step sign-in (owners + admins)
+- POST /api/auth/login returns Profile, or {two_factor:true, challenge_id, email_hint} when the account is an admin (ADMIN_EMAILS) or owns linked kiosks. No cookie is set until POST /api/auth/login/verify {challenge_id, code: 6 digits} succeeds (401 wrong code; 400 CODE_EXPIRED after 10 min / 5 wrong tries / reuse).
+- POST /api/auth/login/resend (30 s gap, max 3 sends). login_challenges stores sha256(challenge_id:code) only; one pending challenge per user.
+- Plain kiosks and attendants (PIN) sign in without a code. Password reset still signs in directly (email link = same factor).
+
+## Support replies in-app
+- support_tickets.replies[] {author support|user, name, message, created_at}, user_unread.
+- POST /api/admin/support/{id}/reply (admin) → push reply, status closed, user_unread=true, email the user.
+- POST /api/support/{id}/reply (ticket owner) → push, status open, email admins.
+- GET /api/support/unread, POST /api/support/read. Help page shows each ticket as a thread; red badge on the Help nav when unread.

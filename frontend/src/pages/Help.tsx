@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LifeBuoy, MessageCircle, Send } from "lucide-react";
@@ -13,7 +13,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { errorDetail, fmtDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
-import type { SupportIn, SupportTicket } from "@/lib/types";
+import type { ReplyIn, SupportIn, SupportTicket } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WHATSAPP = "14694902095";
@@ -43,12 +43,61 @@ const FAQ = {
   ],
 };
 
+function TicketThread({ tk }: { tk: SupportTicket }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(tk.user_unread);
+  const [msg, setMsg] = useState("");
+  const send = useMutation({
+    mutationFn: (b: ReplyIn) => apiPost<SupportTicket>(`/support/${tk.id}/reply`, b),
+    onSuccess: () => { setMsg(""); qc.invalidateQueries({ queryKey: ["support", "mine"] }); },
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  return (
+    <li className="rounded-lg border border-border" data-testid={`support-ticket-${tk.id}`}>
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm" data-testid={`support-ticket-toggle-${tk.id}`}>
+        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", tk.status === "open" ? "bg-amber-100 text-amber-800" : "bg-cash/15 text-cash")}>
+          {tk.status === "open" ? (fr ? "En cours" : "Open") : (fr ? "Répondu" : "Answered")}
+        </span>
+        <span className="truncate font-medium">{tk.subject}</span>
+        {tk.user_unread && <span className="size-2 shrink-0 rounded-full bg-destructive" data-testid={`support-ticket-unread-${tk.id}`} />}
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{fmtDateTime(tk.created_at, lang)}</span>
+      </button>
+      {open && (
+        <div className="space-y-2 border-t border-border px-3 py-3">
+          <Bubble mine name={tk.sender} text={tk.message} at={tk.created_at} />
+          {tk.replies.map((r, i) => <Bubble key={i} mine={r.author === "user"} name={r.name} text={r.message} at={r.created_at} />)}
+          <form className="flex gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); if (msg.trim().length >= 2) send.mutate({ message: msg }); }}>
+            <Input value={msg} maxLength={2000} placeholder={fr ? "Répondre…" : "Reply…"} onChange={(e) => setMsg(e.target.value)} data-testid={`support-reply-input-${tk.id}`} />
+            <Button type="submit" size="sm" disabled={msg.trim().length < 2 || send.isPending} data-testid={`support-reply-btn-${tk.id}`}><Send className="size-4" /></Button>
+          </form>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function Bubble({ mine, name, text, at }: { mine: boolean; name: string; text: string; at: string }) {
+  const { lang } = useI18n();
+  return (
+    <div className={cn("max-w-[90%] rounded-lg px-3 py-2 text-sm", mine ? "ml-auto bg-primary/10" : "bg-muted")}>
+      <div className="text-[11px] font-semibold text-muted-foreground">{name} · {fmtDateTime(at, lang)}</div>
+      <p className="mt-0.5 whitespace-pre-wrap">{text}</p>
+    </div>
+  );
+}
+
 function ContactForm() {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const qc = useQueryClient();
   const [form, setForm] = useState<SupportIn>({ subject: "", message: "" });
-  const mine = useQuery({ queryKey: ["support", "mine"], queryFn: () => apiGet<SupportTicket[]>("/support") });
+  const mine = useQuery({ queryKey: ["support", "mine"], queryFn: () => apiGet<SupportTicket[]>("/support"), refetchInterval: 30_000 });
+  const hasUnread = Boolean(mine.data?.some((tk) => tk.user_unread));
+  useEffect(() => {
+    if (hasUnread) apiPost("/support/read").then(() => qc.invalidateQueries({ queryKey: ["support", "unread"] }));
+  }, [hasUnread, qc]);
   const send = useMutation({
     mutationFn: (b: SupportIn) => apiPost<SupportTicket>("/support", b),
     onSuccess: () => {
@@ -76,16 +125,8 @@ function ContactForm() {
       {mine.data && mine.data.length > 0 && (
         <div className="mt-5 border-t border-border pt-4" data-testid="support-my-tickets">
           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{fr ? "Mes messages" : "My messages"}</div>
-          <ul className="mt-2 space-y-1.5">
-            {mine.data.map((tk) => (
-              <li key={tk.id} className="flex items-center gap-2 text-sm" data-testid={`support-ticket-${tk.id}`}>
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", tk.status === "open" ? "bg-amber-100 text-amber-800" : "bg-cash/15 text-cash")}>
-                  {tk.status === "open" ? (fr ? "En cours" : "Open") : (fr ? "Traité" : "Answered")}
-                </span>
-                <span className="truncate">{tk.subject}</span>
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">{fmtDateTime(tk.created_at, lang)}</span>
-              </li>
-            ))}
+          <ul className="mt-2 space-y-3">
+            {mine.data.map((tk) => <TicketThread key={tk.id} tk={tk} />)}
           </ul>
         </div>
       )}

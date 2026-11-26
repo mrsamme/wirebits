@@ -37,6 +37,7 @@ class SignupIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    lang: Literal["fr", "en"] = "fr"
 
 
 class Profile(BaseModel):
@@ -507,6 +508,17 @@ class SupportIn(BaseModel):
     message: str = Field(min_length=10, max_length=2000)
 
 
+class SupportReply(BaseModel):
+    author: Literal["support", "user"]
+    name: str
+    message: str
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class ReplyIn(BaseModel):
+    message: str = Field(min_length=2, max_length=2000)
+
+
 class SupportTicket(BaseModel):
     id: str = Field(default_factory=new_id)
     profile_id: str
@@ -517,6 +529,12 @@ class SupportTicket(BaseModel):
     message: str
     status: Literal["open", "closed"] = "open"
     created_at: datetime = Field(default_factory=now_utc)
+    replies: list[SupportReply] = Field(default_factory=list)
+    user_unread: bool = False
+
+
+class UnreadCount(BaseModel):
+    count: int
 
 
 class TicketStatusIn(BaseModel):
@@ -573,3 +591,18 @@ class ResetIn(BaseModel):
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class TwoFactorChallenge(BaseModel):
+    two_factor: Literal[True] = True
+    challenge_id: str
+    email_hint: str
+
+
+class TwoFactorVerifyIn(BaseModel):
+    challenge_id: str = Field(min_length=10, max_length=60)
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class TwoFactorResendIn(BaseModel):
+    challenge_id: str = Field(min_length=10, max_length=60)

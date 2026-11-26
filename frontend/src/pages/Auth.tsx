@@ -9,15 +9,17 @@ import { apiPost } from "@/lib/api";
 import { errorDetail } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { beginSession } from "@/lib/session";
-import type { LoginIn, Profile, SignupIn } from "@/lib/types";
+import type { LoginIn, Profile, SignupIn, TwoFactorChallenge } from "@/lib/types";
+import TwoFactorStep from "@/components/kiosk/TwoFactorStep";
 import { LanguageToggle } from "@/components/kiosk/ui";
 import WirebitsMark from "@/components/kiosk/WirebitsMark";
 
 const EMPTY: SignupIn = { email: "", password: "", business_name: "", operator_name: "", phone_number: "", city_region: "" };
 
 export default function Auth({ mode }: { mode: "login" | "signup" }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
+  const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const [form, setForm] = useState<SignupIn>(EMPTY);
   const [err, setErr] = useState("");
   const set = (k: keyof SignupIn) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
@@ -25,14 +27,22 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
   const mut = useMutation({
     mutationFn: () =>
       mode === "login"
-        ? apiPost<Profile>("/auth/login", { email: form.email, password: form.password } satisfies LoginIn)
+        ? apiPost<Profile | TwoFactorChallenge>("/auth/login", { email: form.email, password: form.password, lang } satisfies LoginIn)
         : apiPost<Profile>("/auth/signup", form),
-    onSuccess: () => {
-      beginSession();
-      navigate("/", { replace: true });
+    onSuccess: (r) => {
+      if ("two_factor" in r) {
+        setChallenge(r);
+        return;
+      }
+      done();
     },
     onError: (e) => setErr(errorDetail(e)),
   });
+
+  function done() {
+    beginSession();
+    navigate("/", { replace: true });
+  }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,6 +87,10 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
           <LanguageToggle />
         </div>
         <div className="mx-auto my-auto w-full max-w-md animate-rise py-10">
+          {challenge ? (
+            <TwoFactorStep challenge={challenge} onDone={done} onRestart={() => { setChallenge(null); setForm({ ...form, password: "" }); }} />
+          ) : (
+          <>
           <h2 className="text-3xl font-semibold">{mode === "login" ? t("loginTitle") : t("signupTitle")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{mode === "login" ? t("loginSub") : t("signupSub")}</p>
           <form onSubmit={submit} className="mt-8 space-y-4" data-testid={`${p}-form`}>
@@ -140,6 +154,8 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
             >
               {t("demoHint")}: demo@kioskflow.cm / Demo1234!
             </button>
+          )}
+          </>
           )}
         </div>
       </section>

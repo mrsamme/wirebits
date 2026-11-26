@@ -3,13 +3,13 @@
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from lib.auth import admin_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import _tz, local_day_bounds
-from models.schemas import AdminAccount, AdminStats, Profile, SignupDay, SupportTicket, TicketStatusIn, now_utc
+from models.schemas import AdminAccount, AdminStats, Profile, ReplyIn, SignupDay, SupportReply, SupportTicket, TicketStatusIn, now_utc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 ONLINE_WINDOW = timedelta(minutes=5)
@@ -83,4 +83,18 @@ async def set_status(ticket_id: str, body: TicketStatusIn, _: Profile = Depends(
                                                        projection={"_id": 0}, return_document=True)
     if not doc:
         raise HTTPException(status_code=404, detail="Ticket not found")
+    return SupportTicket(**doc)
+
+
+@router.post("/support/{ticket_id}/reply", response_model=SupportTicket)
+async def reply(ticket_id: str, body: ReplyIn, background: BackgroundTasks, _: Profile = Depends(admin_profile)):
+    """Answer inside Wirebits: the user sees it on the Help page and gets an email telling them to look."""
+    r = SupportReply(author="support", name="Wirebits support", message=body.message.strip())
+    doc = await db.support_tickets.find_one_and_update(
+        {"id": ticket_id}, {"$push": {"replies": r.model_dump()}, "$set": {"status": "closed", "user_unread": True}},
+        projection={"_id": 0}, return_document=True)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    from routers.support import notify_user_reply  # local import avoids a router import cycle
+    background.add_task(notify_user_reply, SupportTicket(**doc), r.message)
     return SupportTicket(**doc)

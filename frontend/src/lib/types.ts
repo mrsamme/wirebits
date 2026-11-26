@@ -66,6 +66,7 @@ export interface SignupIn {
 export interface LoginIn {
   email: string;
   password: string;
+  lang: "fr" | "en";
 }
 
 export interface TransactionCreate {
@@ -452,6 +453,23 @@ export interface SupportTicket {
   message: string;
   status: "open" | "closed";
   created_at: string;
+  replies: SupportReply[];
+  user_unread: boolean;
+}
+
+export interface SupportReply {
+  author: "support" | "user";
+  name: string;
+  message: string;
+  created_at: string;
+}
+
+export interface ReplyIn {
+  message: string;
+}
+
+export interface UnreadCount {
+  count: number;
 }
 
 export interface TicketStatusIn {
@@ -508,4 +526,19 @@ export interface ResetIn {
 export interface ChangePasswordIn {
   current_password: string;
   new_password: string;
+}
+
+export interface TwoFactorChallenge {
+  two_factor: true;
+  challenge_id: string;
+  email_hint: string;
+}
+
+export interface TwoFactorVerifyIn {
+  challenge_id: string;
+  code: string;
+}
+
+export interface TwoFactorResendIn {
+  challenge_id: string;
 }

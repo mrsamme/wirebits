@@ -3,6 +3,7 @@ import io
 import zipfile
 
 import hashlib
+import hmac
 import logging
 import os
 import secrets
@@ -16,7 +17,7 @@ from lib.auth import clear_session, hash_password, is_admin, session_profile, se
 from lib.db import db
 from datetime import timedelta
 
-from models.schemas import ChangePasswordIn, DeleteAccountIn, ForgotIn, ResetIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
+from models.schemas import TwoFactorChallenge, TwoFactorResendIn, TwoFactorVerifyIn, ChangePasswordIn, DeleteAccountIn, ForgotIn, ResetIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
 
 router = APIRouter(tags=["auth"])
 
@@ -49,16 +50,119 @@ async def signup(body: SignupIn, response: Response):
     return profile
 
 
-@router.post("/auth/login", response_model=Profile)
-async def login(body: LoginIn, response: Response):
+@router.post("/auth/login", response_model=Profile | TwoFactorChallenge)
+async def login(body: LoginIn, response: Response, background: BackgroundTasks):
     user = await db.users.find_one({"email": body.email.lower()})
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     doc = await db.profiles.find_one({"id": user["id"]}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=401, detail="Account not found")
+    profile = Profile(**doc)
+    if await needs_two_factor(profile):
+        return await _start_challenge(user["id"], profile.email, body.lang, background)
     set_session(response, user["id"], ver=user.get("session_ver", 0))
+    return profile
+
+
+# ---- Two-step sign-in: owners and admins get a 6-digit code by email after the password ----
+CODE_TTL = timedelta(minutes=10)
+CODE_MAX_TRIES = 5
+CODE_MAX_SENDS = 3
+_CODE_TXT = {
+    "fr": ("Votre code de connexion Wirebits", "Voici votre code pour terminer la connexion à",
+           "Il est valable 10 minutes. Si vous n'essayez pas de vous connecter, changez votre mot de passe."),
+    "en": ("Your Wirebits sign-in code", "Here is your code to finish signing in to",
+           "It works for 10 minutes. If you are not trying to sign in, change your password."),
+}
+
+
+async def needs_two_factor(profile: Profile) -> bool:
+    return is_admin(profile) or bool(await db.owner_links.find_one({"owner_id": profile.id}, {"_id": 1}))
+
+
+def _aware(dt):
+    """Mongo returns naive UTC datetimes; make them comparable with now_utc()."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=now_utc().tzinfo)
+
+
+def _code_hash(challenge_id: str, code: str) -> str:
+    return hashlib.sha256(f"{challenge_id}:{code}".encode()).hexdigest()
+
+
+def _mask(email: str) -> str:
+    name, _, domain = email.partition("@")
+    return f"{name[:2]}{'•' * max(1, len(name) - 2)}@{domain}"
+
+
+async def _send_code(email: str, code: str, lang: str) -> None:
+    from lib.email import send_email
+    subject, intro, foot = _CODE_TXT[lang]
+    html = (
+        '<table role="presentation" width="100%" style="background:#F6F8FA;padding:24px 0;font-family:Arial,sans-serif">'
+        '<tr><td align="center"><table role="presentation" width="520" style="max-width:520px;background:#FFFFFF;'
+        'border-radius:12px;border:1px solid #E8ECEF"><tr><td style="padding:24px">'
+        '<div style="font-size:12px;letter-spacing:1px;color:#5D6D7E">WIREBITS</div>'
+        f'<div style="font-size:20px;font-weight:bold;color:#1B2631;margin-top:4px">{escape(subject)}</div>'
+        f'<p style="font-size:14px;color:#1B2631;margin-top:14px">{escape(intro)} <b>{escape(email)}</b> :</p>'
+        f'<div style="font-family:Courier New,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#1B2631;'
+        f'background:#F6F8FA;border-radius:8px;padding:14px;text-align:center;margin:18px 0">{code}</div>'
+        f'<p style="font-size:12px;color:#5D6D7E">{escape(foot)}</p>'
+        '</td></tr></table></td></tr></table>'
+    )
+    try:
+        await send_email(to=email, subject=f"{subject}: {code}", html=html)
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"Sign-in code email failed: {e}")
+
+
+async def _start_challenge(user_id: str, email: str, lang: str, background: BackgroundTasks) -> TwoFactorChallenge:
+    cid = secrets.token_urlsafe(18)
+    code = f"{secrets.randbelow(10**6):06d}"
+    await db.login_challenges.delete_many({"user_id": user_id})  # one pending sign-in per account
+    await db.login_challenges.insert_one({"id": cid, "user_id": user_id, "email": email, "lang": lang,
+                                          "code_hash": _code_hash(cid, code), "tries": 0, "sends": 1,
+                                          "last_sent_at": now_utc(), "expires_at": now_utc() + CODE_TTL})
+    background.add_task(_send_code, email, code, lang)
+    return TwoFactorChallenge(challenge_id=cid, email_hint=_mask(email))
+
+
+@router.post("/auth/login/verify", response_model=Profile)
+async def verify_code(body: TwoFactorVerifyIn, response: Response):
+    ch = await db.login_challenges.find_one({"id": body.challenge_id}, {"_id": 0})
+    if not ch or _aware(ch["expires_at"]) < now_utc():
+        raise HTTPException(status_code=400, detail="CODE_EXPIRED")
+    if not hmac.compare_digest(ch["code_hash"], _code_hash(body.challenge_id, body.code)):
+        tries = ch["tries"] + 1
+        if tries >= CODE_MAX_TRIES:
+            await db.login_challenges.delete_one({"id": body.challenge_id})
+            raise HTTPException(status_code=400, detail="CODE_EXPIRED")
+        await db.login_challenges.update_one({"id": body.challenge_id}, {"$set": {"tries": tries}})
+        raise HTTPException(status_code=401, detail="Wrong code")
+    await db.login_challenges.delete_one({"id": body.challenge_id})
+    doc = await db.profiles.find_one({"id": ch["user_id"]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=400, detail="CODE_EXPIRED")
+    set_session(response, ch["user_id"], ver=await session_ver(ch["user_id"]))
     return Profile(**doc)
+
+
+@router.post("/auth/login/resend")
+async def resend_code(body: TwoFactorResendIn, background: BackgroundTasks):
+    ch = await db.login_challenges.find_one({"id": body.challenge_id}, {"_id": 0})
+    if not ch:
+        raise HTTPException(status_code=400, detail="CODE_EXPIRED")
+    last = _aware(ch["last_sent_at"])
+    if ch["sends"] >= CODE_MAX_SENDS:
+        raise HTTPException(status_code=429, detail="Too many codes — log in again")
+    if (now_utc() - last).total_seconds() < 30:
+        raise HTTPException(status_code=429, detail="Wait 30 seconds before asking for a new code")
+    code = f"{secrets.randbelow(10**6):06d}"
+    await db.login_challenges.update_one({"id": body.challenge_id}, {
+        "$set": {"code_hash": _code_hash(body.challenge_id, code), "tries": 0, "last_sent_at": now_utc(),
+                 "expires_at": now_utc() + CODE_TTL}, "$inc": {"sends": 1}})
+    background.add_task(_send_code, ch["email"], code, ch.get("lang", "fr"))
+    return {"ok": True}
 
 
 @router.post("/auth/staff-login", response_model=Profile)

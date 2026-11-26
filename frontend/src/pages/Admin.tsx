@@ -9,12 +9,32 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/kiosk/ui";
-import { apiGet, apiPatch } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { errorDetail, fmtDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
-import type { AdminAccount, AdminStats, SupportTicket, TicketStatusIn } from "@/lib/types";
+import type { AdminAccount, AdminStats, ReplyIn, SupportTicket, TicketStatusIn } from "@/lib/types";
+import { Bubble } from "@/pages/Help";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+
+function AdminReply({ id }: { id: string }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const qc = useQueryClient();
+  const [msg, setMsg] = useState("");
+  const send = useMutation({
+    mutationFn: (b: ReplyIn) => apiPost<SupportTicket>(`/admin/support/${id}/reply`, b),
+    onSuccess: () => { setMsg(""); toast.success(fr ? "Réponse envoyée" : "Reply sent"); qc.invalidateQueries({ queryKey: ["admin"] }); },
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  return (
+    <form className="mt-2 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim().length >= 2) send.mutate({ message: msg }); }}>
+      <Textarea rows={2} value={msg} maxLength={2000} placeholder={fr ? "Répondre dans Wirebits…" : "Reply in Wirebits…"} onChange={(e) => setMsg(e.target.value)} data-testid={`admin-reply-input-${id}`} />
+      <Button type="submit" size="sm" disabled={msg.trim().length < 2 || send.isPending} data-testid={`admin-reply-btn-${id}`}>{fr ? "Répondre" : "Reply"}</Button>
+    </form>
+  );
+}
 
 function Stat({ label, value, sub, testId, accent }: { label: string; value: number | string; sub?: string; testId: string; accent?: boolean }) {
   return (
@@ -86,7 +106,7 @@ export default function Admin() {
 
       <Card className="mt-4 p-5" data-testid="admin-support-card">
         <div className="flex items-center gap-2 font-semibold"><Inbox className="size-4 text-primary" />{fr ? "Messages de support" : "Support messages"}</div>
-        <p className="text-sm text-muted-foreground">{fr ? "Répondez par e-mail à l'adresse de l'utilisateur, puis marquez comme traité." : "Reply by email to the user's address, then mark as answered."}</p>
+        <p className="text-sm text-muted-foreground">{fr ? "Répondez ici : l'utilisateur lit la réponse dans Wirebits (Aide & support) et reçoit un e-mail. Répondre marque le message comme traité." : "Reply here: the user reads it in Wirebits (Help & support) and gets an email. Replying marks the message as answered."}</p>
         <div className="mt-3 divide-y divide-border">
           {tickets.data?.map((tk) => (
             <div key={tk.id} className="flex flex-wrap items-start gap-3 py-3" data-testid={`admin-ticket-${tk.id}`}>
@@ -96,7 +116,11 @@ export default function Admin() {
                   <span className="font-semibold">{tk.subject}</span>
                   <span className="text-xs text-muted-foreground">{tk.sender} · {tk.business_name} · {fmtDateTime(tk.created_at, lang)}</span>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{tk.message}</p>
+                <div className="mt-2 space-y-2">
+                  <Bubble mine={false} name={tk.sender} text={tk.message} at={tk.created_at} />
+                  {tk.replies.map((r, i) => <Bubble key={i} mine={r.author === "support"} name={r.name} text={r.message} at={r.created_at} />)}
+                </div>
+                <AdminReply id={tk.id} />
               </div>
               <div className="flex shrink-0 gap-2">
                 <a href={`mailto:${tk.email}?subject=${encodeURIComponent(`Re: ${tk.subject}`)}`} className="text-sm font-semibold text-primary hover:underline" data-testid={`admin-ticket-reply-${tk.id}`}>{tk.email}</a>
