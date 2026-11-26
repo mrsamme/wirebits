@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2, KeyRound, MailCheck } from "lucide-react";
@@ -11,7 +11,7 @@ import { ApiError, apiPost } from "@/lib/api";
 import { errorDetail } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { beginSession } from "@/lib/session";
-import type { ForgotIn, Profile, ResetIn } from "@/lib/types";
+import type { ForgotIn, Profile, ResetIn, VerifyEmailIn } from "@/lib/types";
 
 const TXT = {
   en: {
@@ -115,6 +115,47 @@ export function ResetPassword() {
               <Button type="submit" className="w-full" disabled={pw.length < 8 || pw !== pw2 || reset.isPending} data-testid="reset-submit-btn">{c.save}</Button>
             </form>
           </>
+        )}
+      </Card>
+    </PublicLayout>
+  );
+}
+
+export function VerifyEmail() {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const started = useRef(false);
+  const [email, setEmail] = useState("");
+  const [failedReq, setFailedReq] = useState(false);
+  const resend = useMutation({ mutationFn: (b: ForgotIn) => apiPost<{ ok: boolean }>("/auth/verify-email/resend", b) });
+  useEffect(() => {
+    if (started.current || !token) return;
+    started.current = true; // one-time token: send it once, even under StrictMode double effects
+    apiPost<Profile>("/auth/verify-email", { token } satisfies VerifyEmailIn)
+      .then(() => { beginSession(); navigate("/", { replace: true }); })
+      .catch(() => setFailedReq(true));
+  }, [token, navigate]);
+  const failed = !token || failedReq;
+  return (
+    <PublicLayout>
+      <Card className="mx-auto max-w-md p-6" data-testid="verify-email-card">
+        {!failed ? (
+          <p className="text-sm text-muted-foreground" data-testid="verify-email-pending">{fr ? "Confirmation en cours…" : "Confirming…"}</p>
+        ) : resend.isSuccess ? (
+          <p className="text-sm" data-testid="verify-email-resent">{fr ? "Si un compte non confirmé existe pour cet e-mail, un nouveau lien est parti." : "If an unconfirmed account exists for this email, a new link is on its way."}</p>
+        ) : (
+          <div data-testid="verify-email-invalid">
+            <h1 className="font-heading text-2xl font-bold">{fr ? "Ce lien ne fonctionne plus" : "This link no longer works"}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{fr ? "Il a expiré ou a déjà été utilisé. Si votre e-mail est déjà confirmé, connectez-vous simplement." : "It has expired or was already used. If your email is already confirmed, just log in."}</p>
+            <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); resend.mutate({ email: email.trim(), lang }); }}>
+              <Input type="email" placeholder="email@exemple.cm" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="verify-email-resend-input" />
+              <Button type="submit" disabled={!email.includes("@") || resend.isPending} data-testid="verify-email-resend-btn">{fr ? "Nouveau lien" : "New link"}</Button>
+            </form>
+            <Link to="/login" className="mt-4 block text-sm font-semibold text-primary hover:underline" data-testid="verify-email-login-link">{fr ? "Se connecter" : "Log in"}</Link>
+          </div>
         )}
       </Card>
     </PublicLayout>

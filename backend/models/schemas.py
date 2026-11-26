@@ -606,3 +606,22 @@ class TwoFactorVerifyIn(BaseModel):
 
 class TwoFactorResendIn(BaseModel):
     challenge_id: str = Field(min_length=10, max_length=60)
+
+
+class VerificationSent(BaseModel):
+    verification_sent: Literal[True] = True
+    email: str
+
+
+class VerifyEmailIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class ReplyTemplateIn(BaseModel):
+    title: str = Field(min_length=2, max_length=60)
+    body: str = Field(min_length=5, max_length=2000)
+
+
+class ReplyTemplate(ReplyTemplateIn):
+    id: str = Field(default_factory=new_id)
+    created_at: datetime = Field(default_factory=now_utc)

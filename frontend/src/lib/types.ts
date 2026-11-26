@@ -542,3 +542,22 @@ export interface TwoFactorVerifyIn {
 export interface TwoFactorResendIn {
   challenge_id: string;
 }
+
+export interface VerificationSent {
+  verification_sent: true;
+  email: string;
+}
+
+export interface VerifyEmailIn {
+  token: string;
+}
+
+export interface ReplyTemplateIn {
+  title: string;
+  body: string;
+}
+
+export interface ReplyTemplate extends ReplyTemplateIn {
+  id: string;
+  created_at: string;
+}

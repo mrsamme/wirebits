@@ -17,19 +17,22 @@ from lib.auth import clear_session, hash_password, is_admin, session_profile, se
 from lib.db import db
 from datetime import timedelta
 
-from models.schemas import TwoFactorChallenge, TwoFactorResendIn, TwoFactorVerifyIn, ChangePasswordIn, DeleteAccountIn, ForgotIn, ResetIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
+from lib.security_mail import hash_token, note_device, send_verification
+from models.schemas import VerificationSent, VerifyEmailIn, TwoFactorChallenge, TwoFactorResendIn, TwoFactorVerifyIn, ChangePasswordIn, DeleteAccountIn, ForgotIn, ResetIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
 
 router = APIRouter(tags=["auth"])
 
 FLOAT_TYPES = ["Physical_Cash", "MTN_MoMo_Float", "Orange_Money_Float"]
 
 
-async def create_account(body: SignupIn) -> Profile:
-    """Creates user + profile + 3 empty floats. Used by signup and by owners creating kiosk accounts."""
+async def create_account(body: SignupIn, verified: bool = True) -> Profile:
+    """Creates user + profile + 3 empty floats. Used by signup (unverified until the email link is opened)
+    and by owners creating kiosk accounts (vouched for by the owner)."""
     email = body.email.lower()
     pid = new_id()
     try:
-        await db.users.insert_one({"id": pid, "email": email, "password_hash": hash_password(body.password)})
+        await db.users.insert_one({"id": pid, "email": email, "password_hash": hash_password(body.password),
+                                   "email_verified": verified})
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Email already registered")
     profile = Profile(
@@ -43,18 +46,50 @@ async def create_account(body: SignupIn) -> Profile:
     return profile
 
 
-@router.post("/auth/signup", response_model=Profile)
-async def signup(body: SignupIn, response: Response):
-    profile = await create_account(body)
-    set_session(response, profile.id)
-    return profile
+@router.post("/auth/signup", response_model=VerificationSent)
+async def signup(body: SignupIn, request: Request, background: BackgroundTasks, lang: str = "fr"):
+    """No session yet: the account can be used once the emailed confirmation link is opened."""
+    profile = await create_account(body, verified=False)
+    await send_verification(profile.id, profile.email, _app_origin(request), "en" if lang == "en" else "fr", background)
+    return VerificationSent(email=profile.email)
+
+
+@router.post("/auth/verify-email", response_model=Profile)
+async def verify_email(body: VerifyEmailIn, request: Request, response: Response, background: BackgroundTasks):
+    now = now_utc()
+    rec = await db.email_verifications.find_one_and_update(
+        {"token_hash": hash_token(body.token), "used": False, "expires_at": {"$gt": now}},
+        {"$set": {"used": True, "used_at": now}}, projection={"_id": 0})
+    if not rec:
+        raise HTTPException(status_code=400, detail="VERIFY_LINK_INVALID")
+    await db.users.update_one({"id": rec["user_id"]}, {"$set": {"email_verified": True}})
+    doc = await db.profiles.find_one({"id": rec["user_id"]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=400, detail="VERIFY_LINK_INVALID")
+    set_session(response, rec["user_id"], ver=await session_ver(rec["user_id"]))
+    await note_device(request, response, rec["user_id"], doc["email"], "fr", _app_origin(request), background)
+    return Profile(**doc)
+
+
+@router.post("/auth/verify-email/resend")
+async def resend_verification(body: ForgotIn, request: Request, background: BackgroundTasks):
+    """Same answer for every email, so it can't be used to discover accounts."""
+    email = body.email.lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0, "id": 1, "email_verified": 1})
+    since = now_utc() - timedelta(hours=1)
+    if user and user.get("email_verified") is False and await db.email_verifications.count_documents(
+            {"user_id": user["id"], "created_at": {"$gte": since}}) < 3:
+        await send_verification(user["id"], email, _app_origin(request), body.lang, background)
+    return {"ok": True}
 
 
 @router.post("/auth/login", response_model=Profile | TwoFactorChallenge)
-async def login(body: LoginIn, response: Response, background: BackgroundTasks):
+async def login(body: LoginIn, request: Request, response: Response, background: BackgroundTasks):
     user = await db.users.find_one({"email": body.email.lower()})
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    if user.get("email_verified") is False:  # accounts created before this check have no field and stay usable
+        raise HTTPException(status_code=403, detail="EMAIL_NOT_VERIFIED")
     doc = await db.profiles.find_one({"id": user["id"]}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=401, detail="Account not found")
@@ -62,6 +97,7 @@ async def login(body: LoginIn, response: Response, background: BackgroundTasks):
     if await needs_two_factor(profile):
         return await _start_challenge(user["id"], profile.email, body.lang, background)
     set_session(response, user["id"], ver=user.get("session_ver", 0))
+    await note_device(request, response, user["id"], profile.email, body.lang, _app_origin(request), background)
     return profile
 
 
@@ -128,7 +164,7 @@ async def _start_challenge(user_id: str, email: str, lang: str, background: Back
 
 
 @router.post("/auth/login/verify", response_model=Profile)
-async def verify_code(body: TwoFactorVerifyIn, response: Response):
+async def verify_code(body: TwoFactorVerifyIn, request: Request, response: Response, background: BackgroundTasks):
     ch = await db.login_challenges.find_one({"id": body.challenge_id}, {"_id": 0})
     if not ch or _aware(ch["expires_at"]) < now_utc():
         raise HTTPException(status_code=400, detail="CODE_EXPIRED")
@@ -144,6 +180,7 @@ async def verify_code(body: TwoFactorVerifyIn, response: Response):
     if not doc:
         raise HTTPException(status_code=400, detail="CODE_EXPIRED")
     set_session(response, ch["user_id"], ver=await session_ver(ch["user_id"]))
+    await note_device(request, response, ch["user_id"], doc["email"], ch.get("lang", "fr"), _app_origin(request), background)
     return Profile(**doc)
 
 
@@ -335,7 +372,7 @@ async def forgot_password(body: ForgotIn, request: Request, background: Backgrou
 
 
 @router.post("/auth/reset", response_model=Profile)
-async def reset_password(body: ResetIn, response: Response):
+async def reset_password(body: ResetIn, request: Request, response: Response, background: BackgroundTasks):
     now = now_utc()
     rec = await db.password_resets.find_one_and_update(
         {"token_hash": _hash_token(body.token), "used": False, "expires_at": {"$gt": now}},
@@ -352,7 +389,9 @@ async def reset_password(body: ResetIn, response: Response):
     if not res or not doc:
         raise HTTPException(status_code=400, detail="RESET_LINK_INVALID")
     await db.password_resets.update_many({"user_id": uid, "used": False}, {"$set": {"used": True, "cancelled": True}})
+    await db.users.update_one({"id": uid}, {"$set": {"email_verified": True}})  # the reset link proves the address
     set_session(response, uid, ver=res["session_ver"])
+    await note_device(request, response, uid, doc["email"], "fr", _app_origin(request), background)
     return Profile(**doc)
 
 

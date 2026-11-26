@@ -9,11 +9,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/kiosk/ui";
-import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { errorDetail, fmtDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
-import type { AdminAccount, AdminStats, ReplyIn, SupportTicket, TicketStatusIn } from "@/lib/types";
+import type { ReplyTemplate, ReplyTemplateIn, AdminAccount, AdminStats, ReplyIn, SupportTicket, TicketStatusIn } from "@/lib/types";
 import { Bubble } from "@/pages/Help";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -23,16 +23,65 @@ function AdminReply({ id }: { id: string }) {
   const fr = lang === "fr";
   const qc = useQueryClient();
   const [msg, setMsg] = useState("");
+  const templates = useQuery({ queryKey: ["admin", "templates"], queryFn: () => apiGet<ReplyTemplate[]>("/admin/templates") });
   const send = useMutation({
     mutationFn: (b: ReplyIn) => apiPost<SupportTicket>(`/admin/support/${id}/reply`, b),
     onSuccess: () => { setMsg(""); toast.success(fr ? "Réponse envoyée" : "Reply sent"); qc.invalidateQueries({ queryKey: ["admin"] }); },
     onError: (e) => toast.error(errorDetail(e)),
   });
   return (
+    <>
+    {(templates.data?.length ?? 0) > 0 && (
+      <div className="mt-2 flex flex-wrap gap-1.5" data-testid={`admin-templates-${id}`}>
+        {templates.data?.map((tp) => (
+          <button key={tp.id} type="button" onClick={() => setMsg(tp.body)} title={tp.body}
+            className="rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs transition-colors duration-150 hover:border-primary/50 hover:text-primary"
+            data-testid={`admin-template-chip-${id}-${tp.id}`}>{tp.title}</button>
+        ))}
+      </div>
+    )}
     <form className="mt-2 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim().length >= 2) send.mutate({ message: msg }); }}>
       <Textarea rows={2} value={msg} maxLength={2000} placeholder={fr ? "Répondre dans Wirebits…" : "Reply in Wirebits…"} onChange={(e) => setMsg(e.target.value)} data-testid={`admin-reply-input-${id}`} />
       <Button type="submit" size="sm" disabled={msg.trim().length < 2 || send.isPending} data-testid={`admin-reply-btn-${id}`}>{fr ? "Répondre" : "Reply"}</Button>
     </form>
+    </>
+  );
+}
+
+function TemplatesCard() {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const qc = useQueryClient();
+  const [f, setF] = useState<ReplyTemplateIn>({ title: "", body: "" });
+  const list = useQuery({ queryKey: ["admin", "templates"], queryFn: () => apiGet<ReplyTemplate[]>("/admin/templates") });
+  const add = useMutation({
+    mutationFn: (b: ReplyTemplateIn) => apiPost<ReplyTemplate>("/admin/templates", b),
+    onSuccess: () => { setF({ title: "", body: "" }); qc.invalidateQueries({ queryKey: ["admin", "templates"] }); },
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  const del = useMutation({
+    mutationFn: (tid: string) => apiDelete<{ ok: boolean }>(`/admin/templates/${tid}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "templates"] }),
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  return (
+    <Card className="mt-4 p-5" data-testid="admin-templates-card">
+      <div className="font-semibold">{fr ? "Réponses toutes prêtes" : "Ready-made replies"}</div>
+      <p className="text-sm text-muted-foreground">{fr ? "Touchez une réponse sous un message pour la placer dans la zone de réponse." : "Tap a reply under a message to put it in the reply box."}</p>
+      <ul className="mt-3 divide-y divide-border">
+        {list.data?.map((tp) => (
+          <li key={tp.id} className="flex items-start gap-3 py-2" data-testid={`admin-template-row-${tp.id}`}>
+            <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{tp.title}</div><p className="line-clamp-2 text-xs text-muted-foreground">{tp.body}</p></div>
+            <Button size="sm" variant="ghost" disabled={del.isPending} onClick={() => del.mutate(tp.id)} data-testid={`admin-template-delete-${tp.id}`}>{fr ? "Supprimer" : "Delete"}</Button>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => { e.preventDefault(); add.mutate(f); }}>
+        <Input placeholder={fr ? "Titre" : "Title"} maxLength={60} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} data-testid="admin-template-title-input" />
+        <Input placeholder={fr ? "Texte de la réponse" : "Reply text"} maxLength={2000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} data-testid="admin-template-body-input" />
+        <Button type="submit" disabled={f.title.trim().length < 2 || f.body.trim().length < 5 || add.isPending} data-testid="admin-template-add-btn">{fr ? "Ajouter" : "Add"}</Button>
+      </form>
+    </Card>
   );
 }
 
@@ -133,6 +182,8 @@ export default function Admin() {
           {tickets.data?.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="admin-no-tickets">{fr ? "Aucun message." : "No messages yet."}</p>}
         </div>
       </Card>
+
+      <TemplatesCard />
 
       <Card className="mt-4 p-5" data-testid="admin-accounts-card">
         <div className="flex flex-wrap items-center gap-3">

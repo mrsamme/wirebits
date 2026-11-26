@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import { apiPost } from "@/lib/api";
 import { errorDetail } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { beginSession } from "@/lib/session";
-import type { LoginIn, Profile, SignupIn, TwoFactorChallenge } from "@/lib/types";
+import type { ForgotIn, LoginIn, Profile, SignupIn, TwoFactorChallenge, VerificationSent } from "@/lib/types";
 import TwoFactorStep from "@/components/kiosk/TwoFactorStep";
 import { LanguageToggle } from "@/components/kiosk/ui";
 import WirebitsMark from "@/components/kiosk/WirebitsMark";
@@ -20,23 +20,37 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [unverified, setUnverified] = useState(false);
+  const resend = useMutation({
+    mutationFn: (b: ForgotIn) => apiPost<{ ok: boolean }>("/auth/verify-email/resend", b),
+    onSuccess: () => { setUnverified(false); setSentTo(form.email); },
+  });
   const [form, setForm] = useState<SignupIn>(EMPTY);
   const [err, setErr] = useState("");
   const set = (k: keyof SignupIn) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   const mut = useMutation({
-    mutationFn: () =>
+    mutationFn: (): Promise<Profile | TwoFactorChallenge | VerificationSent> =>
       mode === "login"
         ? apiPost<Profile | TwoFactorChallenge>("/auth/login", { email: form.email, password: form.password, lang } satisfies LoginIn)
-        : apiPost<Profile>("/auth/signup", form),
+        : apiPost<VerificationSent>(`/auth/signup?lang=${lang}`, form),
     onSuccess: (r) => {
       if ("two_factor" in r) {
         setChallenge(r);
         return;
       }
+      if ("verification_sent" in r) {
+        setSentTo(r.email);
+        return;
+      }
       done();
     },
-    onError: (e) => setErr(errorDetail(e)),
+    onError: (e) => {
+      const d = errorDetail(e);
+      if (d === "EMAIL_NOT_VERIFIED") setUnverified(true);
+      else setErr(d);
+    },
   });
 
   function done() {
@@ -47,6 +61,7 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
+    setUnverified(false);
     mut.mutate();
   };
   const p = mode === "login" ? "login" : "signup";
@@ -87,7 +102,20 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
           <LanguageToggle />
         </div>
         <div className="mx-auto my-auto w-full max-w-md animate-rise py-10">
-          {challenge ? (
+          {sentTo ? (
+            <div data-testid="verify-sent">
+              <MailCheck className="size-8 text-cash" />
+              <h2 className="mt-3 text-3xl font-semibold">{lang === "fr" ? "Confirmez votre e-mail" : "Confirm your email"}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {lang === "fr" ? "Nous avons envoyé un lien de confirmation à " : "We sent a confirmation link to "}<b>{sentTo}</b>.
+                {lang === "fr" ? " Ouvrez-le pour activer votre compte (valable 24 h). Pensez aux spams." : " Open it to activate your account (valid 24 h). Check your spam folder too."}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Button variant="outline" disabled={resend.isPending} onClick={() => resend.mutate({ email: sentTo, lang })} data-testid="verify-resend-btn">{lang === "fr" ? "Renvoyer le lien" : "Send the link again"}</Button>
+                <Link to="/login" onClick={() => setSentTo(null)} className="self-center text-sm font-semibold text-primary hover:underline" data-testid="verify-login-link">{t("signIn")}</Link>
+              </div>
+            </div>
+          ) : challenge ? (
             <TwoFactorStep challenge={challenge} onDone={done} onRestart={() => { setChallenge(null); setForm({ ...form, password: "" }); }} />
           ) : (
           <>
@@ -123,6 +151,14 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
               <Input data-testid={`${p}-password-input`} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 8 : 1} value={form.password} onChange={set("password")} required />
             </div>
             {err && <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" data-testid={`${p}-error`}>{err}</p>}
+            {unverified && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="login-unverified">
+                {lang === "fr" ? "Confirmez d'abord votre adresse e-mail avec le lien reçu." : "Please confirm your email address with the link we sent first."}{" "}
+                <button type="button" className="font-semibold underline" disabled={resend.isPending} onClick={() => resend.mutate({ email: form.email, lang })} data-testid="login-resend-verify-btn">
+                  {lang === "fr" ? "Renvoyer le lien" : "Send the link again"}
+                </button>
+              </div>
+            )}
             <Button type="submit" size="lg" className="h-12 w-full text-base font-semibold" disabled={mut.isPending} data-testid={`${p}-submit-btn`}>
               {mut.isPending ? "…" : mode === "login" ? t("signIn") : t("createAccount")}
             </Button>

@@ -9,7 +9,7 @@ from lib.auth import admin_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import _tz, local_day_bounds
-from models.schemas import AdminAccount, AdminStats, Profile, ReplyIn, SignupDay, SupportReply, SupportTicket, TicketStatusIn, now_utc
+from models.schemas import ReplyTemplate, ReplyTemplateIn, AdminAccount, AdminStats, Profile, ReplyIn, SignupDay, SupportReply, SupportTicket, TicketStatusIn, now_utc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 ONLINE_WINDOW = timedelta(minutes=5)
@@ -98,3 +98,35 @@ async def reply(ticket_id: str, body: ReplyIn, background: BackgroundTasks, _: P
     from routers.support import notify_user_reply  # local import avoids a router import cycle
     background.add_task(notify_user_reply, SupportTicket(**doc), r.message)
     return SupportTicket(**doc)
+
+
+DEFAULT_TEMPLATES = [
+    ("Import SMS", "Bonjour, pour l'import automatique : ouvrez « Import auto », copiez votre lien privé et collez-le dans une appli de transfert de SMS sur le téléphone Android du kiosque (filtre : MobileMoney et OrangeMoney). Utilisez « Tester un SMS » pour vérifier. Cordialement, le support Wirebits."),
+    ("Mot de passe", "Bonjour, sur la page de connexion, touchez « Mot de passe oublié ? » et saisissez l'e-mail de votre compte. Vous recevrez un lien valable 1 heure. Pensez à vérifier les spams. Cordialement, le support Wirebits."),
+    ("Commission à 0", "Bonjour, les commissions sont fixées et versées par MTN, Orange et les fournisseurs de factures. Wirebits affiche seulement la commission indiquée dans le SMS de l'opérateur ; si le SMS n'en mentionne pas, elle reste à 0. Cordialement, le support Wirebits."),
+    ("Clôture", "Bonjour, allez dans « Clôture », suivez les 5 étapes et comptez vos billets et pièces. Vous pouvez ensuite partager le résumé sur WhatsApp ou l'imprimer. Cordialement, le support Wirebits."),
+]
+
+
+@router.get("/templates", response_model=list[ReplyTemplate])
+async def list_templates(_: Profile = Depends(admin_profile)):
+    if not await db.reply_templates.count_documents({}) and not await db.app_flags.find_one({"_id": "templates_seeded"}):
+        await db.reply_templates.insert_many([ReplyTemplate(title=t, body=b).model_dump() for t, b in DEFAULT_TEMPLATES])
+        await db.app_flags.insert_one({"_id": "templates_seeded"})  # seed once; deleted defaults stay deleted
+    docs = await db.reply_templates.find({}, {"_id": 0}).sort("created_at", 1).to_list(100)
+    return [ReplyTemplate(**d) for d in docs]
+
+
+@router.post("/templates", response_model=ReplyTemplate)
+async def add_template(body: ReplyTemplateIn, _: Profile = Depends(admin_profile)):
+    t = ReplyTemplate(title=body.title.strip(), body=body.body.strip())
+    await db.reply_templates.insert_one(t.model_dump())
+    return t
+
+
+@router.delete("/templates/{template_id}")
+async def delete_template(template_id: str, _: Profile = Depends(admin_profile)):
+    res = await db.reply_templates.delete_one({"id": template_id})
+    if not res.deleted_count:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return {"ok": True}
