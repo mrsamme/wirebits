@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from pymongo.errors import DuplicateKeyError
 
-from lib.auth import clear_session, hash_password, session_profile, set_session, verify_password
+from lib.auth import clear_session, hash_password, is_admin, session_profile, set_session, verify_password
 from lib.db import db
 from datetime import timedelta
 
@@ -87,7 +87,7 @@ async def logout(response: Response):
 
 @router.get("/auth/me", response_model=Profile)
 async def me(profile: Profile = Depends(session_profile)):
-    return profile
+    return profile.model_copy(update={"is_admin": is_admin(profile)})
 
 
 @router.patch("/profile", response_model=Profile)

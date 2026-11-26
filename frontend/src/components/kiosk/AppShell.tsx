@@ -3,6 +3,9 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, CalendarCheck, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, Store, Wallet, Undo2, ScrollText,
   Zap,
+  ShieldCheck,
+  LifeBuoy,
+  Info,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -29,9 +32,12 @@ const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/reports", key: "navReport", icon: BarChart3, id: "reports" },
   { to: "/subscription", key: "navPlan", icon: CreditCard, id: "subscription" },
   { to: "/kiosks", key: "navKiosks", icon: Store, id: "kiosks" },
+  { to: "/admin", key: "navAdmin", icon: ShieldCheck, id: "admin" },
+  { to: "/help", key: "navHelp", icon: LifeBuoy, id: "help" },
+  { to: "/about", key: "navAbout", icon: Info, id: "about" },
 ];
 // Owners viewing a linked kiosk can only read and record transactions.
-const ACTING_HIDDEN = new Set(["subscription", "settings", "kiosks"]);
+const ACTING_HIDDEN = new Set(["subscription", "settings", "kiosks", "admin"]);
 
 function Logo() {
   return (
@@ -52,7 +58,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const limited = acting || me.data?.staff_name;
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.filter((n) => !limited || !ACTING_HIDDEN.has(n.id)).map((n) => (
+      {NAV.filter((n) => (!limited || !ACTING_HIDDEN.has(n.id)) && (n.id !== "admin" || me.data?.is_admin)).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}

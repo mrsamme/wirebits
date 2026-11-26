@@ -119,6 +119,10 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
               {mode === "login" ? t("createAccount") : t("signIn")}
             </Link>
           </p>
+          <div className="mt-4 flex gap-4 text-xs text-muted-foreground">
+            <Link to="/about" className="hover:text-foreground hover:underline" data-testid="auth-about-link">{t("navAbout")}</Link>
+            <Link to="/help" className="hover:text-foreground hover:underline" data-testid="auth-help-link">{t("navHelp")}</Link>
+          </div>
           {mode === "login" && (
             <Link to="/staff-login" className="mt-4 block rounded-lg border border-border bg-card p-3 text-center text-sm font-semibold text-primary transition-colors duration-150 hover:border-primary/50" data-testid="login-staff-link">
               {t("staffLoginLink")}

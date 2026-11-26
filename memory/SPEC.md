@@ -97,3 +97,9 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 ## Data export & gap notes
 - GET /api/account/export (session_profile, free+Pro, attendants 403 via /api/account prefix) → zip: transactions.csv, closings.csv, sms_gaps.csv. Button "Download all my data first" inside the Delete account dialog.
 - sms_gaps now carry resolved, note, resolved_by, resolved_at. GET /api/sms-gaps (kiosk), POST /api/sms-gaps/{id}/resolve {note 3–300} (scoped to own kiosk; 404 otherwise; re-explaining updates). GET /api/owner/sms-gaps → linked kiosks' gaps with business_name (read-only). UI: GapList in closing banner + Auto import (explain inline), OwnerGapsCard on My kiosks.
+
+## Platform admin, support, public pages
+- Admin = emails in env ADMIN_EMAILS (securbits@gmail.com). /auth/me returns is_admin. lib/auth.admin_profile guards /api/admin/*: GET stats (accounts, owners/kiosks, free/pro, sign-ups today/7d/30d + 14-day series, online_now = last_seen_at within 5 min, active today/7d, open tickets), GET accounts?q=, GET support, PATCH support/{id} {status}.
+- profiles.last_seen_at updated in session_profile at most once per minute.
+- Support: POST /api/support {subject 3–120, message 10–2000} (max 5/hour) stores support_tickets and emails every admin (reply-to = user email). GET /api/support = my tickets.
+- Public pages (no login): /about (what Wirebits does / doesn't do, plans, data) and /help (FAQ, contact form when logged in, WhatsApp +1 469 490 2095). Linked from sidebar and login page. /admin page in app shell, nav only for admins.

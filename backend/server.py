@@ -63,10 +63,10 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-from routers import alerts, auth as auth_routes, daily_email, ingest, dashboard, eod, floats, owner, reports, subscription, transactions  # noqa: E402,E501
+from routers import admin, support, alerts, auth as auth_routes, daily_email, ingest, dashboard, eod, floats, owner, reports, subscription, transactions  # noqa: E402,E501
 
 for _r in (auth_routes.router, transactions.router, floats.router, eod.router, dashboard.router,
-           reports.router, subscription.router, owner.router, daily_email.router, ingest.router):
+           reports.router, subscription.router, owner.router, daily_email.router, ingest.router, admin.router, support.router):
     api_router.include_router(_r)
 
 # Include the router in the main app

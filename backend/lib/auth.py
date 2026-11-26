@@ -86,6 +86,7 @@ async def session_profile(request: Request) -> Profile:
         raise HTTPException(status_code=401, detail="Account not found")
     request.state.actor = p.operator_name
     request.state.staff_id = None
+    await _touch(p.id)
     staff_id = payload.get("staff")
     if staff_id:
         a = await db.attendants.find_one({"id": staff_id, "kiosk_id": p.id, "active": True})
@@ -114,3 +115,24 @@ async def current_profile(request: Request) -> Profile:
         raise HTTPException(status_code=404, detail="Kiosk not found")
     request.state.actor = f"{me.operator_name} (owner)"
     return kiosk
+
+
+async def _touch(profile_id: str) -> None:
+    """Record activity for the admin 'online now' count — at most one write per minute per account."""
+    now = now_utc()
+    await db.profiles.update_one(
+        {"id": profile_id, "$or": [{"last_seen_at": {"$exists": False}}, {"last_seen_at": {"$lt": now - timedelta(seconds=60)}}]},
+        {"$set": {"last_seen_at": now}},
+    )
+
+
+def is_admin(profile: Profile) -> bool:
+    admins = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+    return not profile.staff_name and profile.email.lower() in admins
+
+
+async def admin_profile(request: Request) -> Profile:
+    p = await session_profile(request)
+    if not is_admin(p):
+        raise HTTPException(status_code=403, detail="Admins only")
+    return p

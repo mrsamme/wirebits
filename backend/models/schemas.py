@@ -52,6 +52,7 @@ class Profile(BaseModel):
     invite_code: Optional[str] = None
     staff_code: Optional[str] = None
     staff_name: Optional[str] = None  # set on /auth/me when an attendant is signed in (never stored)
+    is_admin: bool = False  # set on /auth/me for ADMIN_EMAILS (never stored)
     created_at: datetime
 
 
@@ -499,3 +500,61 @@ EodPreview.model_rebuild()
 class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     confirm: Literal["DELETE"]
+
+
+class SupportIn(BaseModel):
+    subject: str = Field(min_length=3, max_length=120)
+    message: str = Field(min_length=10, max_length=2000)
+
+
+class SupportTicket(BaseModel):
+    id: str = Field(default_factory=new_id)
+    profile_id: str
+    email: str
+    business_name: str
+    sender: str
+    subject: str
+    message: str
+    status: Literal["open", "closed"] = "open"
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class TicketStatusIn(BaseModel):
+    status: Literal["open", "closed"]
+
+
+class SignupDay(BaseModel):
+    date: str
+    count: int
+
+
+class AdminStats(BaseModel):
+    total_accounts: int
+    owners: int
+    kiosks: int
+    free: int
+    pro: int
+    signups_today: int
+    signups_7d: int
+    signups_30d: int
+    online_now: int
+    active_today: int
+    active_7d: int
+    open_tickets: int
+    signups_by_day: list[SignupDay]
+
+
+class AdminAccount(BaseModel):
+    id: str
+    email: str
+    business_name: str
+    operator_name: str
+    phone_number: str
+    city_region: str
+    role: Literal["owner", "kiosk"]
+    linked_to_owner: bool
+    subscription_status: str
+    created_at: datetime
+    last_seen_at: Optional[datetime] = None
+    online: bool
+    tx_count: int

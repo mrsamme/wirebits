@@ -18,6 +18,7 @@ export interface Profile {
   invite_code: string | null;
   staff_code: string | null;
   staff_name: string | null;
+  is_admin: boolean;
   created_at: string;
 }
 
@@ -434,4 +435,62 @@ export interface OwnerGap extends SmsGap {
   kiosk_id: string;
   business_name: string;
   closing_date: string;
+}
+
+export interface SupportIn {
+  subject: string;
+  message: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  profile_id: string;
+  email: string;
+  business_name: string;
+  sender: string;
+  subject: string;
+  message: string;
+  status: "open" | "closed";
+  created_at: string;
+}
+
+export interface TicketStatusIn {
+  status: "open" | "closed";
+}
+
+export interface SignupDay {
+  date: string;
+  count: number;
+}
+
+export interface AdminStats {
+  total_accounts: number;
+  owners: number;
+  kiosks: number;
+  free: number;
+  pro: number;
+  signups_today: number;
+  signups_7d: number;
+  signups_30d: number;
+  online_now: number;
+  active_today: number;
+  active_7d: number;
+  open_tickets: number;
+  signups_by_day: SignupDay[];
+}
+
+export interface AdminAccount {
+  id: string;
+  email: string;
+  business_name: string;
+  operator_name: string;
+  phone_number: string;
+  city_region: string;
+  role: "owner" | "kiosk";
+  linked_to_owner: boolean;
+  subscription_status: string;
+  created_at: string;
+  last_seen_at: string | null;
+  online: boolean;
+  tx_count: number;
 }

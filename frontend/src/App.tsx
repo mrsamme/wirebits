@@ -11,6 +11,9 @@ import Reports from "@/pages/Reports";
 import Kiosks from "@/pages/Kiosks";
 import StaffLogin from "@/pages/StaffLogin";
 import AutoImport from "@/pages/AutoImport";
+import Admin from "@/pages/Admin";
+import About from "@/pages/About";
+import Help from "@/pages/Help";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -19,6 +22,8 @@ export default function App() {
       <Route path="/login" element={<Auth mode="login" />} />
       <Route path="/signup" element={<Auth mode="signup" />} />
       <Route path="/staff-login" element={<StaffLogin />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/help" element={<Help />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/ledger" element={<Ledger />} />
@@ -29,6 +34,7 @@ export default function App() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/kiosks" element={<Kiosks />} />
         <Route path="/auto-import" element={<AutoImport />} />
+        <Route path="/admin" element={<Admin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
