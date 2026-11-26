@@ -47,8 +47,9 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(check, digest)
 
 
-def set_session(response: Response, profile_id: str, staff_id: str | None = None) -> None:
-    claims = {"sub": profile_id, "exp": now_utc() + timedelta(days=1 if staff_id else SESSION_DAYS)}
+def set_session(response: Response, profile_id: str, staff_id: str | None = None, ver: int = 0) -> None:
+    # `ver` = users.session_ver; bumping it (password reset/change) signs out every older session.
+    claims = {"sub": profile_id, "ver": ver, "exp": now_utc() + timedelta(days=1 if staff_id else SESSION_DAYS)}
     if staff_id:
         claims["staff"] = staff_id
     token = jwt.encode(claims, _secret(), algorithm=_ALGO)
@@ -84,6 +85,9 @@ async def session_profile(request: Request) -> Profile:
     p = await load_profile(payload.get("sub", ""))
     if not p:
         raise HTTPException(status_code=401, detail="Account not found")
+    u = await db.users.find_one({"id": p.id}, {"_id": 0, "session_ver": 1})
+    if payload.get("ver", 0) != (u or {}).get("session_ver", 0):
+        raise HTTPException(status_code=401, detail="Session expired")
     request.state.actor = p.operator_name
     request.state.staff_id = None
     await _touch(p.id)
@@ -136,3 +140,8 @@ async def admin_profile(request: Request) -> Profile:
     if not is_admin(p):
         raise HTTPException(status_code=403, detail="Admins only")
     return p
+
+
+async def session_ver(user_id: str) -> int:
+    u = await db.users.find_one({"id": user_id}, {"_id": 0, "session_ver": 1})
+    return (u or {}).get("session_ver", 0)

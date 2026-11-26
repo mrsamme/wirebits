@@ -558,3 +558,18 @@ class AdminAccount(BaseModel):
     last_seen_at: Optional[datetime] = None
     online: bool
     tx_count: int
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+    lang: Literal["fr", "en"] = "fr"
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

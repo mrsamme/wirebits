@@ -2,15 +2,21 @@ import csv
 import io
 import zipfile
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import hashlib
+import logging
+import os
+import secrets
+from html import escape
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pymongo.errors import DuplicateKeyError
 
-from lib.auth import clear_session, hash_password, is_admin, session_profile, set_session, verify_password
+from lib.auth import clear_session, hash_password, is_admin, session_profile, session_ver, set_session, verify_password
 from lib.db import db
 from datetime import timedelta
 
-from models.schemas import DeleteAccountIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
+from models.schemas import ChangePasswordIn, DeleteAccountIn, ForgotIn, ResetIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
 
 router = APIRouter(tags=["auth"])
 
@@ -51,7 +57,7 @@ async def login(body: LoginIn, response: Response):
     doc = await db.profiles.find_one({"id": user["id"]}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=401, detail="Account not found")
-    set_session(response, user["id"])
+    set_session(response, user["id"], ver=user.get("session_ver", 0))
     return Profile(**doc)
 
 
@@ -75,7 +81,7 @@ async def staff_login(body: StaffLoginIn, response: Response):
         await db.staff_login_attempts.update_one({"code": code}, {"$set": upd}, upsert=True)
         raise HTTPException(status_code=401, detail="Wrong kiosk code or PIN")
     await db.staff_login_attempts.delete_one({"code": code})
-    set_session(response, kiosk["id"], staff_id=match["id"])
+    set_session(response, kiosk["id"], staff_id=match["id"], ver=await session_ver(kiosk["id"]))
     return Profile(**kiosk).model_copy(update={"staff_name": match["name"]})
 
 
@@ -153,3 +159,107 @@ async def export_account(profile: Profile = Depends(session_profile)):
     name = f"wirebits-{profile.business_name}-{now_utc().strftime('%Y%m%d')}".replace(" ", "_").replace('"', "")
     return StreamingResponse(iter([z.getvalue()]), media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{name}.zip"'})
+
+
+# ---- Password reset (email link, 1 hour, single use) ----
+logger = logging.getLogger(__name__)
+RESET_TTL = timedelta(hours=1)
+RESET_PER_HOUR = 3
+_RESET_TXT = {
+    "fr": ("Réinitialiser votre mot de passe Wirebits", "Vous avez demandé à choisir un nouveau mot de passe pour",
+           "Choisir un nouveau mot de passe", "Ce lien est valable 1 heure et ne fonctionne qu'une fois. "
+           "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe ne change pas."),
+    "en": ("Reset your Wirebits password", "You asked to choose a new password for",
+           "Choose a new password", "This link works for 1 hour and only once. "
+           "If you didn't ask for this, ignore this email — your password stays the same."),
+}
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _app_origin(request: Request) -> str:
+    """Base URL for the link, taken from the public host the request came in on (the ingress routes by host, so a
+    forged Host never reaches this app). APP_URL is only a last resort, because it points at the preview site."""
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host", "")).split(",")[0].strip()
+    name = host.split(":")[0]
+    if "." in name and name != "localhost" and not name.replace(".", "").isdigit():
+        return f"https://{host}"
+    return os.environ.get("APP_URL", "").rstrip("/")
+
+
+async def _send_reset(email: str, link: str, lang: str) -> None:
+    from lib.email import send_email  # local import: email key is only needed when a reset is requested
+    subject, intro, button, foot = _RESET_TXT[lang]
+    html = (
+        '<table role="presentation" width="100%" style="background:#F6F8FA;padding:24px 0;font-family:Arial,sans-serif">'
+        '<tr><td align="center"><table role="presentation" width="520" style="max-width:520px;background:#FFFFFF;'
+        'border-radius:12px;border:1px solid #E8ECEF"><tr><td style="padding:24px">'
+        '<div style="font-size:12px;letter-spacing:1px;color:#5D6D7E">WIREBITS</div>'
+        f'<div style="font-size:20px;font-weight:bold;color:#1B2631;margin-top:4px">{escape(subject)}</div>'
+        f'<p style="font-size:14px;color:#1B2631;margin-top:14px">{escape(intro)} <b>{escape(email)}</b>.</p>'
+        f'<p style="margin:22px 0"><a href="{escape(link)}" style="background:#F4C430;color:#1B2631;padding:12px 20px;'
+        f'border-radius:8px;text-decoration:none;font-weight:bold">{escape(button)}</a></p>'
+        f'<p style="font-size:12px;color:#5D6D7E">{escape(foot)}</p>'
+        '</td></tr></table></td></tr></table>'
+    )
+    try:
+        await send_email(to=email, subject=subject, html=html)
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"Reset email failed: {e}")
+
+
+@router.post("/auth/forgot")
+async def forgot_password(body: ForgotIn, request: Request, background: BackgroundTasks):
+    """Always the same answer, so the form never reveals which emails have an account."""
+    email = body.email.lower()
+    since = now_utc() - timedelta(hours=1)
+    recent = await db.password_resets.count_documents({"email": email, "created_at": {"$gte": since}})
+    user = await db.users.find_one({"email": email}, {"_id": 0, "id": 1})
+    origin = _app_origin(request)
+    if user and recent < RESET_PER_HOUR and origin.startswith("https://"):
+        token = secrets.token_urlsafe(32)
+        # A new link cancels older ones; they're kept (marked used) so the hourly limit still counts them.
+        await db.password_resets.update_many({"user_id": user["id"], "used": False}, {"$set": {"used": True, "cancelled": True}})
+        await db.password_resets.insert_one({"token_hash": _hash_token(token), "user_id": user["id"], "email": email,
+                                             "used": False, "origin": origin, "created_at": now_utc(), "expires_at": now_utc() + RESET_TTL})
+        background.add_task(_send_reset, email, f"{origin}/reset-password?token={token}", body.lang)
+    elif user and recent >= RESET_PER_HOUR:
+        logger.warning("Password reset rate limit reached")
+    return {"ok": True}
+
+
+@router.post("/auth/reset", response_model=Profile)
+async def reset_password(body: ResetIn, response: Response):
+    now = now_utc()
+    rec = await db.password_resets.find_one_and_update(
+        {"token_hash": _hash_token(body.token), "used": False, "expires_at": {"$gt": now}},
+        {"$set": {"used": True, "used_at": now}}, projection={"_id": 0},
+    )
+    if not rec:
+        raise HTTPException(status_code=400, detail="RESET_LINK_INVALID")
+    uid = rec["user_id"]
+    res = await db.users.find_one_and_update(
+        {"id": uid}, {"$set": {"password_hash": hash_password(body.password)}, "$inc": {"session_ver": 1}},
+        projection={"_id": 0, "session_ver": 1}, return_document=True,
+    )
+    doc = await db.profiles.find_one({"id": uid}, {"_id": 0})
+    if not res or not doc:
+        raise HTTPException(status_code=400, detail="RESET_LINK_INVALID")
+    await db.password_resets.update_many({"user_id": uid, "used": False}, {"$set": {"used": True, "cancelled": True}})
+    set_session(response, uid, ver=res["session_ver"])
+    return Profile(**doc)
+
+
+@router.post("/account/password")
+async def change_password(body: ChangePasswordIn, response: Response, profile: Profile = Depends(session_profile)):
+    user = await db.users.find_one({"id": profile.id})
+    if not user or not verify_password(body.current_password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Current password is wrong")
+    res = await db.users.find_one_and_update(
+        {"id": profile.id}, {"$set": {"password_hash": hash_password(body.new_password)}, "$inc": {"session_ver": 1}},
+        projection={"_id": 0, "session_ver": 1}, return_document=True,
+    )
+    set_session(response, profile.id, ver=res["session_ver"])  # this device stays signed in, others are signed out
+    return {"ok": True}

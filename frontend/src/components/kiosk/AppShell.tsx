@@ -21,6 +21,7 @@ import { QuickCtx } from "./quick";
 import WirebitsMark from "./WirebitsMark";
 import { LanguageToggle } from "./ui";
 import DeleteAccount from "./DeleteAccount";
+import ChangePassword from "./ChangePassword";
 
 const NAV: { to: string; key: TKey; icon: typeof Wallet; id: string }[] = [
   { to: "/", key: "navDashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -120,7 +121,7 @@ export default function AppShell() {
             >
               <LogOut className="size-4" /> {t("logout")}
             </button>
-            {!profile?.staff_name && <DeleteAccount testPrefix="sidebar" />}
+            {!profile?.staff_name && <><ChangePassword testPrefix="sidebar" /><DeleteAccount testPrefix="sidebar" /></>}
           </div>
         </aside>
 
@@ -154,7 +155,7 @@ export default function AppShell() {
               <button type="button" onClick={() => endSession()} data-testid="mobile-logout-btn" className="mt-3 flex items-center gap-2 text-sm text-destructive">
                 <LogOut className="size-4" /> {t("logout")}
               </button>
-              {!profile?.staff_name && <DeleteAccount testPrefix="mobile" />}
+              {!profile?.staff_name && <><ChangePassword testPrefix="mobile" /><DeleteAccount testPrefix="mobile" /></>}
             </div>
           </SheetContent>
         </Sheet>

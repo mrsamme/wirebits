@@ -103,3 +103,11 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - profiles.last_seen_at updated in session_profile at most once per minute.
 - Support: POST /api/support {subject 3–120, message 10–2000} (max 5/hour) stores support_tickets and emails every admin (reply-to = user email). GET /api/support = my tickets.
 - Public pages (no login): /about (what Wirebits does / doesn't do, plans, data) and /help (FAQ, contact form when logged in, WhatsApp +1 469 490 2095). Linked from sidebar and login page. /admin page in app shell, nav only for admins.
+
+## Password reset & change
+- POST /api/auth/forgot {email, lang} → always {"ok":true} (no account enumeration). If the user exists and <3 requests in the last hour: older unused links are marked used/cancelled, a new random token is stored only as a sha256 hash in password_resets (1 h, single use), and the email link goes to https://{request host}/reset-password?token=… (APP_URL only as a fallback).
+- POST /api/auth/reset {token, password ≥8} → 400 "RESET_LINK_INVALID" if expired/used; else sets the password, increments users.session_ver (signs out all other sessions) and signs this browser in.
+- POST /api/account/password {current_password, new_password} (attendants 403) → same session_ver bump; this device stays signed in.
+- JWT carries "ver"; session_profile rejects tokens whose ver ≠ users.session_ver (missing = 0, so old sessions kept working).
+- Pages: /forgot-password, /reset-password (public); "Change password" under Log out.
+- Production note (Nov 2026): securbits@gmail.com did NOT exist in the production DB (only preview seed). The owner must sign up on the live site; admin access follows ADMIN_EMAILS.

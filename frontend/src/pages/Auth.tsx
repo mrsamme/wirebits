@@ -113,6 +113,9 @@ export default function Auth({ mode }: { mode: "login" | "signup" }) {
               {mut.isPending ? "…" : mode === "login" ? t("signIn") : t("createAccount")}
             </Button>
           </form>
+          {mode === "login" && (
+            <Link to="/forgot-password" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline" data-testid="login-forgot-link">{t("forgotPw")}</Link>
+          )}
           <p className="mt-6 text-sm text-muted-foreground">
             {mode === "login" ? t("noAccount") : t("haveAccount")}{" "}
             <Link to={mode === "login" ? "/signup" : "/login"} className="font-semibold text-primary hover:underline" data-testid={`${p}-switch-link`}>

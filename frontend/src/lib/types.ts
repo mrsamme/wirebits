@@ -494,3 +494,18 @@ export interface AdminAccount {
   online: boolean;
   tx_count: number;
 }
+
+export interface ForgotIn {
+  email: string;
+  lang: "fr" | "en";
+}
+
+export interface ResetIn {
+  token: string;
+  password: string;
+}
+
+export interface ChangePasswordIn {
+  current_password: string;
+  new_password: string;
+}

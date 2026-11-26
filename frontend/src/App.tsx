@@ -14,6 +14,7 @@ import AutoImport from "@/pages/AutoImport";
 import Admin from "@/pages/Admin";
 import About from "@/pages/About";
 import Help from "@/pages/Help";
+import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -24,6 +25,8 @@ export default function App() {
       <Route path="/staff-login" element={<StaffLogin />} />
       <Route path="/about" element={<About />} />
       <Route path="/help" element={<Help />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/ledger" element={<Ledger />} />
