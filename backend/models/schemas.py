@@ -506,6 +506,7 @@ class DeleteAccountIn(BaseModel):
 class SupportIn(BaseModel):
     subject: str = Field(min_length=3, max_length=120)
     message: str = Field(min_length=10, max_length=2000)
+    lang: Literal["fr", "en"] = "fr"
 
 
 class SupportReply(BaseModel):
@@ -531,6 +532,7 @@ class SupportTicket(BaseModel):
     created_at: datetime = Field(default_factory=now_utc)
     replies: list[SupportReply] = Field(default_factory=list)
     user_unread: bool = False
+    lang: Literal["fr", "en"] = "fr"  # language the user wrote from; picks the ready-made reply version
 
 
 class UnreadCount(BaseModel):
@@ -619,7 +621,8 @@ class VerifyEmailIn(BaseModel):
 
 class ReplyTemplateIn(BaseModel):
     title: str = Field(min_length=2, max_length=60)
-    body: str = Field(min_length=5, max_length=2000)
+    body: str = Field(min_length=5, max_length=2000)  # French version
+    body_en: str = Field(default="", max_length=2000)  # English version (optional; French is used when empty)
 
 
 class ReplyTemplate(ReplyTemplateIn):

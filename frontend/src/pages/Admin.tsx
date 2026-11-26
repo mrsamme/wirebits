@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/kiosk/ui";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import { errorDetail, fmtDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -18,7 +18,12 @@ import { Bubble } from "@/pages/Help";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-function AdminReply({ id }: { id: string }) {
+/** Pick the template version matching the language the user wrote in; French when no English text exists. */
+function templateText(tp: ReplyTemplate, ticketLang: "fr" | "en") {
+  return ticketLang === "en" && tp.body_en.trim() ? tp.body_en : tp.body;
+}
+
+function AdminReply({ id, ticketLang }: { id: string; ticketLang: "fr" | "en" }) {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const qc = useQueryClient();
@@ -34,7 +39,7 @@ function AdminReply({ id }: { id: string }) {
     {(templates.data?.length ?? 0) > 0 && (
       <div className="mt-2 flex flex-wrap gap-1.5" data-testid={`admin-templates-${id}`}>
         {templates.data?.map((tp) => (
-          <button key={tp.id} type="button" onClick={() => setMsg(tp.body)} title={tp.body}
+          <button key={tp.id} type="button" onClick={() => setMsg(templateText(tp, ticketLang))} title={templateText(tp, ticketLang)}
             className="rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs transition-colors duration-150 hover:border-primary/50 hover:text-primary"
             data-testid={`admin-template-chip-${id}-${tp.id}`}>{tp.title}</button>
         ))}
@@ -48,38 +53,74 @@ function AdminReply({ id }: { id: string }) {
   );
 }
 
+function TemplateRow({ tp }: { tp: ReplyTemplate }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState<ReplyTemplateIn>({ title: tp.title, body: tp.body, body_en: tp.body_en });
+  const save = useMutation({
+    mutationFn: (b: ReplyTemplateIn) => apiPut<ReplyTemplate>(`/admin/templates/${tp.id}`, b),
+    onSuccess: () => { setEdit(false); qc.invalidateQueries({ queryKey: ["admin", "templates"] }); },
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  const del = useMutation({
+    mutationFn: () => apiDelete<{ ok: boolean }>(`/admin/templates/${tp.id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "templates"] }),
+    onError: (e) => toast.error(errorDetail(e)),
+  });
+  if (edit) {
+    return (
+      <li className="space-y-2 py-3" data-testid={`admin-template-row-${tp.id}`}>
+        <Input maxLength={60} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} data-testid={`admin-template-edit-title-${tp.id}`} />
+        <Textarea rows={2} maxLength={2000} placeholder="Français" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} data-testid={`admin-template-edit-fr-${tp.id}`} />
+        <Textarea rows={2} maxLength={2000} placeholder="English" value={f.body_en} onChange={(e) => setF({ ...f, body_en: e.target.value })} data-testid={`admin-template-edit-en-${tp.id}`} />
+        <div className="flex gap-2">
+          <Button size="sm" disabled={f.title.trim().length < 2 || f.body.trim().length < 5 || save.isPending} onClick={() => save.mutate(f)} data-testid={`admin-template-save-${tp.id}`}>{fr ? "Enregistrer" : "Save"}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setEdit(false); setF({ title: tp.title, body: tp.body, body_en: tp.body_en }); }}>{fr ? "Annuler" : "Cancel"}</Button>
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li className="flex items-start gap-3 py-2" data-testid={`admin-template-row-${tp.id}`}>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold">{tp.title}</div>
+        <p className="line-clamp-2 text-xs text-muted-foreground"><b className="font-mono">FR</b> {tp.body}</p>
+        <p className="line-clamp-2 text-xs text-muted-foreground" data-testid={`admin-template-en-${tp.id}`}>
+          <b className="font-mono">EN</b> {tp.body_en || <span className="italic text-amber-700">{fr ? "pas de version anglaise — le français sera utilisé" : "no English version — French will be used"}</span>}
+        </p>
+      </div>
+      <Button size="sm" variant="ghost" onClick={() => setEdit(true)} data-testid={`admin-template-edit-${tp.id}`}>{fr ? "Modifier" : "Edit"}</Button>
+      <Button size="sm" variant="ghost" disabled={del.isPending} onClick={() => del.mutate()} data-testid={`admin-template-delete-${tp.id}`}>{fr ? "Supprimer" : "Delete"}</Button>
+    </li>
+  );
+}
+
 function TemplatesCard() {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const qc = useQueryClient();
-  const [f, setF] = useState<ReplyTemplateIn>({ title: "", body: "" });
+  const empty: ReplyTemplateIn = { title: "", body: "", body_en: "" };
+  const [f, setF] = useState<ReplyTemplateIn>(empty);
   const list = useQuery({ queryKey: ["admin", "templates"], queryFn: () => apiGet<ReplyTemplate[]>("/admin/templates") });
   const add = useMutation({
     mutationFn: (b: ReplyTemplateIn) => apiPost<ReplyTemplate>("/admin/templates", b),
-    onSuccess: () => { setF({ title: "", body: "" }); qc.invalidateQueries({ queryKey: ["admin", "templates"] }); },
-    onError: (e) => toast.error(errorDetail(e)),
-  });
-  const del = useMutation({
-    mutationFn: (tid: string) => apiDelete<{ ok: boolean }>(`/admin/templates/${tid}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "templates"] }),
+    onSuccess: () => { setF(empty); qc.invalidateQueries({ queryKey: ["admin", "templates"] }); },
     onError: (e) => toast.error(errorDetail(e)),
   });
   return (
     <Card className="mt-4 p-5" data-testid="admin-templates-card">
       <div className="font-semibold">{fr ? "Réponses toutes prêtes" : "Ready-made replies"}</div>
-      <p className="text-sm text-muted-foreground">{fr ? "Touchez une réponse sous un message pour la placer dans la zone de réponse." : "Tap a reply under a message to put it in the reply box."}</p>
-      <ul className="mt-3 divide-y divide-border">
-        {list.data?.map((tp) => (
-          <li key={tp.id} className="flex items-start gap-3 py-2" data-testid={`admin-template-row-${tp.id}`}>
-            <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{tp.title}</div><p className="line-clamp-2 text-xs text-muted-foreground">{tp.body}</p></div>
-            <Button size="sm" variant="ghost" disabled={del.isPending} onClick={() => del.mutate(tp.id)} data-testid={`admin-template-delete-${tp.id}`}>{fr ? "Supprimer" : "Delete"}</Button>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => { e.preventDefault(); add.mutate(f); }}>
+      <p className="text-sm text-muted-foreground">{fr ? "Touchez une réponse sous un message : la version française ou anglaise est choisie selon la langue de l'utilisateur." : "Tap a reply under a message: the French or English version is picked from the language the user wrote in."}</p>
+      <ul className="mt-3 divide-y divide-border">{list.data?.map((tp) => <TemplateRow key={tp.id} tp={tp} />)}</ul>
+      <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(f); }}>
         <Input placeholder={fr ? "Titre" : "Title"} maxLength={60} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} data-testid="admin-template-title-input" />
-        <Input placeholder={fr ? "Texte de la réponse" : "Reply text"} maxLength={2000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} data-testid="admin-template-body-input" />
-        <Button type="submit" disabled={f.title.trim().length < 2 || f.body.trim().length < 5 || add.isPending} data-testid="admin-template-add-btn">{fr ? "Ajouter" : "Add"}</Button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Textarea rows={2} placeholder={fr ? "Texte en français" : "French text"} maxLength={2000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} data-testid="admin-template-body-input" />
+          <Textarea rows={2} placeholder={fr ? "Texte en anglais (facultatif)" : "English text (optional)"} maxLength={2000} value={f.body_en} onChange={(e) => setF({ ...f, body_en: e.target.value })} data-testid="admin-template-body-en-input" />
+        </div>
+        <Button type="submit" className="justify-self-start" disabled={f.title.trim().length < 2 || f.body.trim().length < 5 || add.isPending} data-testid="admin-template-add-btn">{fr ? "Ajouter" : "Add"}</Button>
       </form>
     </Card>
   );
@@ -162,6 +203,7 @@ export default function Admin() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Badge variant="outline" className={tk.status === "open" ? "border-amber-400 text-amber-700" : "border-cash text-cash"}>{tk.status === "open" ? (fr ? "Ouvert" : "Open") : (fr ? "Traité" : "Answered")}</Badge>
+                  <span className="rounded bg-muted px-1.5 font-mono text-[10px] font-bold uppercase" data-testid={`admin-ticket-lang-${tk.id}`}>{tk.lang}</span>
                   <span className="font-semibold">{tk.subject}</span>
                   <span className="text-xs text-muted-foreground">{tk.sender} · {tk.business_name} · {fmtDateTime(tk.created_at, lang)}</span>
                 </div>
@@ -169,7 +211,7 @@ export default function Admin() {
                   <Bubble mine={false} name={tk.sender} text={tk.message} at={tk.created_at} />
                   {tk.replies.map((r, i) => <Bubble key={i} mine={r.author === "support"} name={r.name} text={r.message} at={r.created_at} />)}
                 </div>
-                <AdminReply id={tk.id} />
+                <AdminReply id={tk.id} ticketLang={tk.lang} />
               </div>
               <div className="flex shrink-0 gap-2">
                 <a href={`mailto:${tk.email}?subject=${encodeURIComponent(`Re: ${tk.subject}`)}`} className="text-sm font-semibold text-primary hover:underline" data-testid={`admin-ticket-reply-${tk.id}`}>{tk.email}</a>

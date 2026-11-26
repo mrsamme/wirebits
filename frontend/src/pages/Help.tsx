@@ -92,14 +92,14 @@ function ContactForm() {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const qc = useQueryClient();
-  const [form, setForm] = useState<SupportIn>({ subject: "", message: "" });
+  const [form, setForm] = useState<Omit<SupportIn, "lang">>({ subject: "", message: "" });
   const mine = useQuery({ queryKey: ["support", "mine"], queryFn: () => apiGet<SupportTicket[]>("/support"), refetchInterval: 30_000 });
   const hasUnread = Boolean(mine.data?.some((tk) => tk.user_unread));
   useEffect(() => {
     if (hasUnread) apiPost("/support/read").then(() => qc.invalidateQueries({ queryKey: ["support", "unread"] }));
   }, [hasUnread, qc]);
   const send = useMutation({
-    mutationFn: (b: SupportIn) => apiPost<SupportTicket>("/support", b),
+    mutationFn: (b: Omit<SupportIn, "lang">) => apiPost<SupportTicket>("/support", { ...b, lang } satisfies SupportIn),
     onSuccess: () => {
       setForm({ subject: "", message: "" });
       toast.success(fr ? "Message envoyé — nous répondrons par e-mail" : "Message sent — we'll reply by email");

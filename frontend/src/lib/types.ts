@@ -441,6 +441,7 @@ export interface OwnerGap extends SmsGap {
 export interface SupportIn {
   subject: string;
   message: string;
+  lang: "fr" | "en";
 }
 
 export interface SupportTicket {
@@ -455,6 +456,7 @@ export interface SupportTicket {
   created_at: string;
   replies: SupportReply[];
   user_unread: boolean;
+  lang: "fr" | "en";
 }
 
 export interface SupportReply {
@@ -555,6 +557,7 @@ export interface VerifyEmailIn {
 export interface ReplyTemplateIn {
   title: string;
   body: string;
+  body_en: string;
 }
 
 export interface ReplyTemplate extends ReplyTemplateIn {

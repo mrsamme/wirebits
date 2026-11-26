@@ -101,27 +101,52 @@ async def reply(ticket_id: str, body: ReplyIn, background: BackgroundTasks, _: P
 
 
 DEFAULT_TEMPLATES = [
-    ("Import SMS", "Bonjour, pour l'import automatique : ouvrez « Import auto », copiez votre lien privé et collez-le dans une appli de transfert de SMS sur le téléphone Android du kiosque (filtre : MobileMoney et OrangeMoney). Utilisez « Tester un SMS » pour vérifier. Cordialement, le support Wirebits."),
-    ("Mot de passe", "Bonjour, sur la page de connexion, touchez « Mot de passe oublié ? » et saisissez l'e-mail de votre compte. Vous recevrez un lien valable 1 heure. Pensez à vérifier les spams. Cordialement, le support Wirebits."),
-    ("Commission à 0", "Bonjour, les commissions sont fixées et versées par MTN, Orange et les fournisseurs de factures. Wirebits affiche seulement la commission indiquée dans le SMS de l'opérateur ; si le SMS n'en mentionne pas, elle reste à 0. Cordialement, le support Wirebits."),
-    ("Clôture", "Bonjour, allez dans « Clôture », suivez les 5 étapes et comptez vos billets et pièces. Vous pouvez ensuite partager le résumé sur WhatsApp ou l'imprimer. Cordialement, le support Wirebits."),
+    ("Import SMS",
+     "Bonjour, pour l'import automatique : ouvrez « Import auto », copiez votre lien privé et collez-le dans une appli de transfert de SMS sur le téléphone Android du kiosque (filtre : MobileMoney et OrangeMoney). Utilisez « Tester un SMS » pour vérifier. Cordialement, le support Wirebits.",
+     "Hello, for automatic import: open \"Auto import\", copy your private link and paste it into an SMS forwarder app on the kiosk's Android phone (filter: MobileMoney and OrangeMoney). Use \"Try an SMS\" to check. Kind regards, Wirebits support."),
+    ("Mot de passe",
+     "Bonjour, sur la page de connexion, touchez « Mot de passe oublié ? » et saisissez l'e-mail de votre compte. Vous recevrez un lien valable 1 heure. Pensez à vérifier les spams. Cordialement, le support Wirebits.",
+     "Hello, on the login page tap \"Forgot password?\" and enter your account email. You'll receive a link that works for 1 hour. Please check your spam folder too. Kind regards, Wirebits support."),
+    ("Commission à 0",
+     "Bonjour, les commissions sont fixées et versées par MTN, Orange et les fournisseurs de factures. Wirebits affiche seulement la commission indiquée dans le SMS de l'opérateur ; si le SMS n'en mentionne pas, elle reste à 0. Cordialement, le support Wirebits.",
+     "Hello, commissions are set and paid by MTN, Orange and the bill providers. Wirebits only shows the commission the operator reports in its SMS; if the SMS doesn't mention one, it stays at 0. Kind regards, Wirebits support."),
+    ("Clôture",
+     "Bonjour, allez dans « Clôture », suivez les 5 étapes et comptez vos billets et pièces. Vous pouvez ensuite partager le résumé sur WhatsApp ou l'imprimer. Cordialement, le support Wirebits.",
+     "Hello, go to \"Closing\", follow the 5 steps and count your notes and coins. You can then share the summary on WhatsApp or print it. Kind regards, Wirebits support."),
 ]
+_DEFAULT_EN = {title: en for title, _, en in DEFAULT_TEMPLATES}
 
 
 @router.get("/templates", response_model=list[ReplyTemplate])
 async def list_templates(_: Profile = Depends(admin_profile)):
     if not await db.reply_templates.count_documents({}) and not await db.app_flags.find_one({"_id": "templates_seeded"}):
-        await db.reply_templates.insert_many([ReplyTemplate(title=t, body=b).model_dump() for t, b in DEFAULT_TEMPLATES])
+        await db.reply_templates.insert_many([ReplyTemplate(title=t, body=b, body_en=en).model_dump() for t, b, en in DEFAULT_TEMPLATES])
         await db.app_flags.insert_one({"_id": "templates_seeded"})  # seed once; deleted defaults stay deleted
+    if not await db.app_flags.find_one({"_id": "templates_en_added"}):
+        # One-time upgrade: defaults seeded before English versions existed get their English text.
+        for title, en in _DEFAULT_EN.items():
+            await db.reply_templates.update_many({"title": title, "$or": [{"body_en": {"$exists": False}}, {"body_en": ""}]},
+                                                 {"$set": {"body_en": en}})
+        await db.app_flags.insert_one({"_id": "templates_en_added"})
     docs = await db.reply_templates.find({}, {"_id": 0}).sort("created_at", 1).to_list(100)
     return [ReplyTemplate(**d) for d in docs]
 
 
 @router.post("/templates", response_model=ReplyTemplate)
 async def add_template(body: ReplyTemplateIn, _: Profile = Depends(admin_profile)):
-    t = ReplyTemplate(title=body.title.strip(), body=body.body.strip())
+    t = ReplyTemplate(title=body.title.strip(), body=body.body.strip(), body_en=body.body_en.strip())
     await db.reply_templates.insert_one(t.model_dump())
     return t
+
+
+@router.put("/templates/{template_id}", response_model=ReplyTemplate)
+async def update_template(template_id: str, body: ReplyTemplateIn, _: Profile = Depends(admin_profile)):
+    doc = await db.reply_templates.find_one_and_update(
+        {"id": template_id}, {"$set": {"title": body.title.strip(), "body": body.body.strip(), "body_en": body.body_en.strip()}},
+        projection={"_id": 0}, return_document=True)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return ReplyTemplate(**doc)
 
 
 @router.delete("/templates/{template_id}")

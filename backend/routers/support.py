@@ -39,15 +39,14 @@ async def create_ticket(body: SupportIn, request: Request, background: Backgroun
         raise HTTPException(status_code=429, detail="Too many messages this hour — please wait a little")
     t = SupportTicket(profile_id=profile.id, email=profile.email, business_name=profile.business_name,
                       sender=getattr(request.state, "actor", "") or profile.operator_name,
-                      subject=body.subject.strip(), message=body.message.strip())
+                      subject=body.subject.strip(), message=body.message.strip(), lang=body.lang)
     await db.support_tickets.insert_one(t.model_dump())
     background.add_task(_notify, t)
     return t
 
 
 async def notify_user_reply(t: SupportTicket, message: str) -> None:
-    doc = await db.profiles.find_one({"id": t.profile_id}, {"_id": 0, "daily_email": 1})
-    lang = ((doc or {}).get("daily_email") or {}).get("lang", "fr")
+    lang = t.lang
     tr = T[lang]
     head = "Réponse du support Wirebits" if lang == "fr" else "Reply from Wirebits support"
     hint = "Ouvrez Aide & support dans Wirebits pour lire et répondre." if lang == "fr" else "Open Help & support in Wirebits to read and answer."
