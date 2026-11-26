@@ -480,3 +480,8 @@ class SmsGap(BaseModel):
 
 
 EodPreview.model_rebuild()
+
+
+class DeleteAccountIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirm: Literal["DELETE"]

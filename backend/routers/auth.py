@@ -5,7 +5,7 @@ from lib.auth import clear_session, hash_password, session_profile, set_session,
 from lib.db import db
 from datetime import timedelta
 
-from models.schemas import FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
+from models.schemas import DeleteAccountIn, FloatBalance, LoginIn, Profile, ProfileUpdate, SignupIn, StaffLoginIn, new_id, now_utc
 
 router = APIRouter(tags=["auth"])
 
@@ -91,3 +91,21 @@ async def update_profile(body: ProfileUpdate, profile: Profile = Depends(session
     if changes:
         await db.profiles.update_one({"id": profile.id}, {"$set": changes})
     return profile.model_copy(update=changes)
+
+
+@router.delete("/account")
+async def delete_account(body: DeleteAccountIn, response: Response, profile: Profile = Depends(session_profile)):
+    """Permanently erase the signed-in account and everything it owns. Linked kiosks keep their own data;
+    only the owner link is removed. Attendants are blocked from this route by the staff guard."""
+    user = await db.users.find_one({"id": profile.id})
+    if not user or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Wrong password")
+    pid = profile.id
+    for coll in ("transactions", "floats", "float_movements", "eod_closings", "sms_inbox", "sms_gaps", "payments"):
+        await db[coll].delete_many({"profile_id": pid})
+    await db.attendants.delete_many({"kiosk_id": pid})
+    await db.owner_links.delete_many({"$or": [{"owner_id": pid}, {"kiosk_id": pid}]})
+    await db.profiles.delete_one({"id": pid})
+    await db.users.delete_one({"id": pid})
+    clear_session(response)
+    return {"ok": True}

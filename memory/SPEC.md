@@ -89,3 +89,7 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 - Wirebits only reports activity. Commissions/fees are set by MTN, Orange and bill providers (ENEO, Camwater, Canal+).
 - Editable rates page and /api/rates removed. record_transaction: manual entries always store fee=0, commission=0 (client values ignored); SMS/API store only the operator-reported figures (missing → 0, no estimate).
 - Manual form and bill form no longer show fee/commission inputs; bill total to collect = amount. Demo seed transactions are source="sms" (operator-reported).
+
+## Account deletion
+- DELETE /api/account {password, confirm:"DELETE"} (session_profile; attendants 403 via STAFF_BLOCKED_WRITES). Wrong password 401. Erases the account's users/profiles doc and its transactions, floats, float_movements, eod_closings, sms_inbox, sms_gaps, payments, attendants, and every owner_links row where it is owner or kiosk. Linked kiosks keep their data (only unlinked). Clears the session cookie.
+- UI: "Delete account" link under Log out (sidebar + mobile menu) → dialog asking for password + typing DELETE. Hidden for attendants.
