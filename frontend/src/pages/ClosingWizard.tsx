@@ -16,6 +16,7 @@ import { useI18n, type TKey } from "@/lib/i18n";
 import { errorDetail, fcfa, fmtDate, signedFcfa, toInt } from "@/lib/format";
 import type { EodClosing, EodCreate, EodPreview } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import GapList from "@/components/kiosk/GapList";
 import { Money, PageHeader } from "@/components/kiosk/ui";
 
 const STEPS: TKey[] = ["stepOpening", "stepFlows", "stepExpected", "stepCount", "stepConfirm"];
@@ -162,13 +163,7 @@ export default function ClosingWizard() {
             <Card className="border-destructive/40 bg-destructive/5 p-4 lg:order-first lg:col-span-2" data-testid="eod-sms-gaps">
               <div className="flex items-center gap-2 font-semibold text-destructive"><AlertTriangle className="size-4" />{t("gapTitle")} ({p.sms_gaps.length})</div>
               <p className="mt-1 text-sm text-muted-foreground">{t("gapSub")}</p>
-              <ul className="mt-2 space-y-1 text-sm">
-                {p.sms_gaps.map((g) => (
-                  <li key={g.id} className="font-mono text-xs" data-testid={`eod-sms-gap-${g.id}`}>
-                    {g.network} · {g.reference_code} · <b className="text-destructive">{g.diff > 0 ? "+" : ""}{fcfa(g.diff)}</b> ({t("gapLine").replace("{e}", fcfa(g.expected)).replace("{r}", fcfa(g.reported))})
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-2"><GapList gaps={p.sms_gaps} canResolve /></div>
             </Card>
           )}
 

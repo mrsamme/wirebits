@@ -420,4 +420,18 @@ export interface SmsGap {
   diff: number;
   reference_code: string;
   created_at: string;
+  resolved: boolean;
+  note: string;
+  resolved_by: string;
+  resolved_at: string | null;
+}
+
+export interface GapResolveIn {
+  note: string;
+}
+
+export interface OwnerGap extends SmsGap {
+  kiosk_id: string;
+  business_name: string;
+  closing_date: string;
 }

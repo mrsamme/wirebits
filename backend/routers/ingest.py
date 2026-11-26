@@ -10,14 +10,14 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from lib.auth import current_profile
+from lib.auth import current_profile, session_profile
 from lib.dates import today_iso
 from lib.db import db
 from lib.rates import local_day_bounds
 from lib.sms_parser import parse_sms
 from lib.rates import FLOAT_FOR_NETWORK
 from models.schemas import (
-    FloatMovement, SmsGap, ApiTxIn, IngestResult, IngestSettings, InboxItem, OperatorStatus, Profile, SmsIn, SmsPreview, TransactionCreate,
+    FloatMovement, GapResolveIn, OwnerGap, SmsGap, ApiTxIn, IngestResult, IngestSettings, InboxItem, OperatorStatus, Profile, SmsIn, SmsPreview, TransactionCreate,
     new_id, now_utc,
 )
 from routers.transactions import record_transaction
@@ -170,3 +170,32 @@ async def get_ingest(profile: Profile = Depends(current_profile)):
 @router.post("/ingest/token", response_model=IngestSettings)
 async def rotate_token(profile: Profile = Depends(current_profile)):
     return await _settings(profile.id, await _token_for(profile.id, rotate=True))
+
+
+@router.get("/sms-gaps", response_model=list[SmsGap])
+async def list_gaps(profile: Profile = Depends(current_profile)):
+    docs = await db.sms_gaps.find({"profile_id": profile.id}, {"_id": 0}).sort("created_at", -1).to_list(60)
+    return [SmsGap(**d) for d in docs]
+
+
+@router.post("/sms-gaps/{gap_id}/resolve", response_model=SmsGap)
+async def resolve_gap(gap_id: str, body: GapResolveIn, request: Request, profile: Profile = Depends(current_profile)):
+    """Vendor explains a flagged gap; the note is shown to the owner. Re-explaining updates the note."""
+    res = await db.sms_gaps.find_one_and_update(
+        {"id": gap_id, "profile_id": profile.id},
+        {"$set": {"resolved": True, "note": body.note.strip(), "resolved_at": now_utc(),
+                  "resolved_by": getattr(request.state, "actor", "") or ""}},
+        projection={"_id": 0}, return_document=True,
+    )
+    if not res:
+        raise HTTPException(status_code=404, detail="Gap not found")
+    return SmsGap(**res)
+
+
+@router.get("/owner/sms-gaps", response_model=list[OwnerGap])
+async def owner_gaps(profile: Profile = Depends(session_profile)):
+    links = await db.owner_links.find({"owner_id": profile.id}, {"_id": 0}).to_list(100)
+    ids = [lk["kiosk_id"] for lk in links]
+    names = {k["id"]: k["business_name"] for k in await db.profiles.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "business_name": 1}).to_list(100)}
+    docs = await db.sms_gaps.find({"profile_id": {"$in": ids}}, {"_id": 0}).sort("created_at", -1).to_list(60)
+    return [OwnerGap(**d, kiosk_id=d["profile_id"], business_name=names.get(d["profile_id"], "")) for d in docs]

@@ -14,7 +14,8 @@ import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 import { errorDetail, fcfa, fmtDate, shiftMonth, signedFcfa } from "@/lib/format";
-import type { AttendantIn, DailyEmailIn, DailyEmailSettings, EmailSent, KioskComparison, KioskSummary, StaffList, StaffPerformance } from "@/lib/types";
+import GapList from "./GapList";
+import type { OwnerGap, AttendantIn, DailyEmailIn, DailyEmailSettings, EmailSent, KioskComparison, KioskSummary, StaffList, StaffPerformance } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function EveningSummary({ kiosks }: { kiosks: KioskSummary[] }) {
@@ -253,6 +254,18 @@ export function DailyEmailCard() {
         <Button onClick={() => save.mutate({ ...cur, lang })} disabled={save.isPending || (!draft && data.lang === lang)} data-testid="daily-email-save-btn">{t("saveSettings")}</Button>
         <Button variant="outline" onClick={() => send.mutate()} disabled={send.isPending} data-testid="daily-email-send-now-btn"><Send className="size-4" />{t("sendNow")}</Button>
       </div>
+    </Card>
+  );
+}
+
+export function OwnerGapsCard() {
+  const { t } = useI18n();
+  const { data } = useQuery({ queryKey: ["sms-gaps", "owner"], queryFn: () => apiGet<OwnerGap[]>("/owner/sms-gaps") });
+  return (
+    <Card className="p-5" data-testid="owner-gaps-card">
+      <div className="font-semibold">{t("gapsTitle")}</div>
+      <p className="text-sm text-muted-foreground">{t("gapsOwnerSub")}</p>
+      <div className="mt-2">{data && <GapList gaps={data} canResolve={false} />}</div>
     </Card>
   );
 }

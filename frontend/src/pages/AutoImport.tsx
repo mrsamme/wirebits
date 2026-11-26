@@ -11,7 +11,8 @@ import { apiGet, apiPost } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { errorDetail, fcfa, fmtDateTime } from "@/lib/format";
-import type { IngestSettings, InboxItem, SmsIn, SmsPreview } from "@/lib/types";
+import type { IngestSettings, InboxItem, SmsGap, SmsIn, SmsPreview } from "@/lib/types";
+import GapList from "@/components/kiosk/GapList";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/kiosk/ui";
 
@@ -38,6 +39,7 @@ export default function AutoImport() {
   const qc = useQueryClient();
   const me = useMe();
   const { data } = useQuery({ queryKey: ["ingest"], queryFn: () => apiGet<IngestSettings>("/ingest"), refetchInterval: 15_000 });
+  const gaps = useQuery({ queryKey: ["sms-gaps"], queryFn: () => apiGet<SmsGap[]>("/sms-gaps") });
   const [sms, setSms] = useState<SmsIn>({ text: "", sender: "" });
   const rotate = useMutation({
     mutationFn: () => apiPost<IngestSettings>("/ingest/token"),
@@ -131,6 +133,11 @@ export default function AutoImport() {
         </div>
         <div className="mt-4 text-xs text-muted-foreground">{t("apiFeed")}</div>
         <div className="mt-1">{data && <CopyRow value={origin + data.api_path} testId="auto-api-url" />}</div>
+      </Card>
+
+      <Card className="mt-4 p-5" data-testid="auto-gaps-card">
+        <div className="font-semibold">{t("gapsTitle")}</div>
+        <div className="mt-2">{gaps.data && <GapList gaps={gaps.data} canResolve />}</div>
       </Card>
 
       <Card className="mt-4 p-5" data-testid="auto-inbox-card">

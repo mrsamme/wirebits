@@ -477,6 +477,20 @@ class SmsGap(BaseModel):
     diff: int
     reference_code: str
     created_at: datetime = Field(default_factory=now_utc)
+    resolved: bool = False
+    note: str = ""
+    resolved_by: str = ""
+    resolved_at: Optional[datetime] = None
+
+
+class GapResolveIn(BaseModel):
+    note: str = Field(min_length=3, max_length=300)
+
+
+class OwnerGap(SmsGap):
+    kiosk_id: str
+    business_name: str
+    closing_date: str
 
 
 EodPreview.model_rebuild()

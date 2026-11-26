@@ -93,3 +93,7 @@ demo@kioskflow.cm / Demo1234! — "Kiosque Akwa Express", free plan, 24 transact
 ## Account deletion
 - DELETE /api/account {password, confirm:"DELETE"} (session_profile; attendants 403 via STAFF_BLOCKED_WRITES). Wrong password 401. Erases the account's users/profiles doc and its transactions, floats, float_movements, eod_closings, sms_inbox, sms_gaps, payments, attendants, and every owner_links row where it is owner or kiosk. Linked kiosks keep their data (only unlinked). Clears the session cookie.
 - UI: "Delete account" link under Log out (sidebar + mobile menu) → dialog asking for password + typing DELETE. Hidden for attendants.
+
+## Data export & gap notes
+- GET /api/account/export (session_profile, free+Pro, attendants 403 via /api/account prefix) → zip: transactions.csv, closings.csv, sms_gaps.csv. Button "Download all my data first" inside the Delete account dialog.
+- sms_gaps now carry resolved, note, resolved_by, resolved_at. GET /api/sms-gaps (kiosk), POST /api/sms-gaps/{id}/resolve {note 3–300} (scoped to own kiosk; 404 otherwise; re-explaining updates). GET /api/owner/sms-gaps → linked kiosks' gaps with business_name (read-only). UI: GapList in closing banner + Auto import (explain inline), OwnerGapsCard on My kiosks.

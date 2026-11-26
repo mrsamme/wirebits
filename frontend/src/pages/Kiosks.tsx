@@ -16,7 +16,7 @@ import { setActingKiosk } from "@/lib/session";
 import type { InviteCode, KioskSummary, LinkIn, Profile, SignupIn } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FLOAT_ACCENT, Money, PageHeader } from "@/components/kiosk/ui";
-import { DailyEmailCard, EveningSummary, KioskRanking, StaffButton, StaffPerformanceCard } from "@/components/kiosk/OwnerTools";
+import { DailyEmailCard, OwnerGapsCard, EveningSummary, KioskRanking, StaffButton, StaffPerformanceCard } from "@/components/kiosk/OwnerTools";
 
 const EMPTY: SignupIn = { email: "", password: "", business_name: "", operator_name: "", phone_number: "", city_region: "" };
 
@@ -141,6 +141,8 @@ export default function Kiosks() {
           <DailyEmailCard />
         </div>
       )}
+
+      {list.length > 0 && <div className="mt-4"><OwnerGapsCard /></div>}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">

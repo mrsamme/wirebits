@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +42,12 @@ export default function DeleteAccount({ testPrefix }: { testPrefix: string }) {
             <DialogTitle>{t("deleteTitle")}</DialogTitle>
             <DialogDescription>{t("deleteWarn")}</DialogDescription>
           </DialogHeader>
+          <div className="rounded-lg border border-border bg-muted/40 p-3" data-testid="delete-account-export-box">
+            <a href="/api/account/export" download className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="delete-account-export-btn">
+              <Download className="size-4" />{t("exportFirst")}
+            </a>
+            <p className="mt-1.5 text-xs text-muted-foreground">{t("exportFirstSub")}</p>
+          </div>
           <form id="delete-account-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); del.mutate(); }}>
             <div className="space-y-1.5">
               <Label htmlFor="del-pw">{t("password")}</Label>
